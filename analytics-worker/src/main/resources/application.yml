@@ -1,0 +1,37 @@
+server:
+  port: ${WORKER_PORT:8081}
+
+spring:
+  application:
+    name: analytics-worker
+  datasource:
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:shortener}
+    username: ${POSTGRES_USER:shortener}
+    password: ${POSTGRES_PASSWORD:}
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      timeout: 3000
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+worker:
+  stream-key: ${ANALYTICS_STREAM_KEY:stream:clicks}
+  consumer-group: ${ANALYTICS_CONSUMER_GROUP:analytics-group}
+  dlq-stream-key: ${ANALYTICS_DLQ_STREAM_KEY:stream:clicks:dlq}
+  batch-size: ${ANALYTICS_BATCH_SIZE:100}
+  poll-block-ms: 2000
+  pending-idle-ms: 30000
+  max-retries: 3

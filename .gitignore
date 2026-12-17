@@ -1,0 +1,27 @@
+# Compiled class files and build output
+target/
+!.mvn/wrapper/maven-wrapper.jar
+*.class
+*.jar
+*.war
+*.ear
+
+# Environment & secrets
+.env
+.env.local
+.env.*.local
+
+# IDE & OS
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Logs & temporary files
+*.log
+logs/
+
+# Frontend dependencies & build
+frontend/node_modules/
+frontend/dist/

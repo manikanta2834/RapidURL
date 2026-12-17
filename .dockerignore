@@ -1,0 +1,7 @@
+.git/
+target/
+analytics-worker/target/
+frontend/node_modules/
+frontend/dist/
+.env
+*.log

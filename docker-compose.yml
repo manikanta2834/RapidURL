@@ -1,0 +1,213 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: rapidurl-postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-shortener}
+      POSTGRES_USER: ${POSTGRES_USER:-shortener}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-shortener} -d ${POSTGRES_DB:-shortener}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+    networks:
+      - shortener-net
+
+  redis:
+    image: redis:7-alpine
+    container_name: rapidurl-redis
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec"]
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+    networks:
+      - shortener-net
+
+  app-1:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: rapidurl-app:latest
+    container_name: rapidurl-app-1
+    environment: &app-env
+      SPRING_PROFILES_ACTIVE: docker
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-shortener}
+      POSTGRES_USER: ${POSTGRES_USER:-shortener}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      APP_BASE_URL: ${APP_BASE_URL:-http://localhost:8080}
+      APP_CACHE_TTL_MINUTES: ${APP_CACHE_TTL_MINUTES:-60}
+      APP_NEGATIVE_CACHE_TTL_SECONDS: ${APP_NEGATIVE_CACHE_TTL_SECONDS:-60}
+      RATE_LIMIT_CREATE_LIMIT: ${RATE_LIMIT_CREATE_LIMIT:-30}
+      RATE_LIMIT_CREATE_WINDOW_SECONDS: ${RATE_LIMIT_CREATE_WINDOW_SECONDS:-60}
+      RATE_LIMIT_REDIRECT_LIMIT: ${RATE_LIMIT_REDIRECT_LIMIT:-300}
+      RATE_LIMIT_REDIRECT_WINDOW_SECONDS: ${RATE_LIMIT_REDIRECT_WINDOW_SECONDS:-60}
+      TRUSTED_PROXY_CIDRS: ${TRUSTED_PROXY_CIDRS:-127.0.0.1/32,::1/128,172.16.0.0/12,10.0.0.0/8}
+      ANALYTICS_STREAM_KEY: ${ANALYTICS_STREAM_KEY:-stream:clicks}
+      ANALYTICS_IP_HASH_SALT: ${ANALYTICS_IP_HASH_SALT:-local-dev-salt}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/actuator/health/readiness | grep -q UP"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 25s
+    restart: unless-stopped
+    networks:
+      - shortener-net
+
+  app-2:
+    image: rapidurl-app:latest
+    container_name: rapidurl-app-2
+    environment: *app-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/actuator/health/readiness | grep -q UP"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 25s
+    restart: unless-stopped
+    networks:
+      - shortener-net
+
+  app-3:
+    image: rapidurl-app:latest
+    container_name: rapidurl-app-3
+    environment: *app-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/actuator/health/readiness | grep -q UP"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 25s
+    restart: unless-stopped
+    networks:
+      - shortener-net
+
+  nginx:
+    build:
+      context: .
+      dockerfile: nginx/Dockerfile
+    container_name: rapidurl-nginx
+    ports:
+      - "8080:80"
+    depends_on:
+      app-1:
+        condition: service_healthy
+      app-2:
+        condition: service_healthy
+      app-3:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/nginx-health | grep -q OK"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+    networks:
+      - shortener-net
+
+  analytics-worker:
+    build:
+      context: .
+      dockerfile: analytics-worker/Dockerfile
+    container_name: rapidurl-analytics-worker
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-shortener}
+      POSTGRES_USER: ${POSTGRES_USER:-shortener}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      ANALYTICS_STREAM_KEY: ${ANALYTICS_STREAM_KEY:-stream:clicks}
+      ANALYTICS_CONSUMER_GROUP: ${ANALYTICS_CONSUMER_GROUP:-analytics-group}
+      ANALYTICS_DLQ_STREAM_KEY: ${ANALYTICS_DLQ_STREAM_KEY:-stream:clicks:dlq}
+      ANALYTICS_BATCH_SIZE: ${ANALYTICS_BATCH_SIZE:-100}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      app-1:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8081/actuator/health/readiness | grep -q UP"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 20s
+    restart: unless-stopped
+    networks:
+      - shortener-net
+
+  prometheus:
+    image: prom/prometheus:v3.2.1
+    container_name: rapidurl-prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    depends_on:
+      - app-1
+      - app-2
+      - app-3
+      - analytics-worker
+    restart: unless-stopped
+    networks:
+      - shortener-net
+
+  grafana:
+    image: grafana/grafana:11.5.2
+    container_name: rapidurl-grafana
+    ports:
+      - "3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+    networks:
+      - shortener-net
+
+volumes:
+  postgres_data:
+  redis_data:
+
+networks:
+  shortener-net:
+    driver: bridge
