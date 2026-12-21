@@ -28,6 +28,8 @@ public class ClickEventRepository {
             String referrer
     ) {}
 
+    public record TriggeredWebhook(String shortCode, String webhookUrl, long thresholdClicks, long totalClicks) {}
+
     private record DailyKey(String shortCode, LocalDate date) {}
 
     private final JdbcTemplate jdbcTemplate;
@@ -93,5 +95,41 @@ public class ClickEventRepository {
                 payload,
                 errorMessage
         );
+    }
+
+    public List<TriggeredWebhook> claimTriggeredWebhooks(List<String> shortCodes) {
+        if (shortCodes.isEmpty()) {
+            return List.of();
+        }
+        List<TriggeredWebhook> triggered = new java.util.ArrayList<>();
+        for (String code : shortCodes.stream().distinct().toList()) {
+            List<TriggeredWebhook> candidates = jdbcTemplate.query(
+                    """
+                    SELECT w.short_code, w.webhook_url, w.threshold_clicks, COALESCE(SUM(d.click_count), 0) AS total_clicks
+                    FROM url_webhooks w
+                    LEFT JOIN daily_click_stats d ON d.short_code = w.short_code
+                    WHERE w.short_code = ? AND w.triggered_at IS NULL
+                    GROUP BY w.short_code, w.webhook_url, w.threshold_clicks
+                    HAVING COALESCE(SUM(d.click_count), 0) >= w.threshold_clicks
+                    """,
+                    (rs, rowNum) -> new TriggeredWebhook(
+                            rs.getString("short_code"),
+                            rs.getString("webhook_url"),
+                            rs.getLong("threshold_clicks"),
+                            rs.getLong("total_clicks")
+                    ),
+                    code
+            );
+            for (TriggeredWebhook wh : candidates) {
+                int claimed = jdbcTemplate.update(
+                        "UPDATE url_webhooks SET triggered_at = NOW() WHERE short_code = ? AND triggered_at IS NULL",
+                        wh.shortCode()
+                );
+                if (claimed > 0) {
+                    triggered.add(wh);
+                }
+            }
+        }
+        return triggered;
     }
 }

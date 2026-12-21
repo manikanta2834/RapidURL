@@ -1,6 +1,6 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import { Loader2, Sparkles } from 'lucide-react';
-import { RateLimitError, shortenUrl } from '../services/urlApi';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { CheckCircle2, ClipboardPaste, Loader2, Sparkles, Wand2, X } from 'lucide-react';
+import { RateLimitError, shortenUrl, suggestAliases } from '../services/urlApi';
 import type { ShortenResponse } from '../types/api';
 import { validateHttpUrl } from '../utils/urlValidation';
 
@@ -12,15 +12,23 @@ const TTL_OPTIONS: { label: string; value: number | null }[] = [
   { label: '1 day', value: 1 },
   { label: '7 days', value: 7 },
   { label: '30 days', value: 30 },
-  { label: 'Never expires', value: null },
+  { label: 'Never', value: null },
 ];
 
 export function ShortenerForm({ onSuccess }: ShortenerFormProps) {
   const [longUrl, setLongUrl] = useState('');
   const [ttlDays, setTtlDays] = useState<number | null>(7);
+  const [customAlias, setCustomAlias] = useState('');
+  const [category, setCategory] = useState('');
+  const [suggestions, setSuggestions] = useState<string[]>([]);
+  const [suggesting, setSuggesting] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [cooldownSeconds, setCooldownSeconds] = useState(0);
+
+  const isUrlValid = useMemo(() => {
+    return longUrl.trim().length > 0 && validateHttpUrl(longUrl) === null;
+  }, [longUrl]);
 
   useEffect(() => {
     if (cooldownSeconds <= 0) return;
@@ -36,6 +44,42 @@ export function ShortenerForm({ onSuccess }: ShortenerFormProps) {
     return () => window.clearInterval(timer);
   }, [cooldownSeconds]);
 
+  async function handlePaste() {
+    try {
+      const text = await navigator.clipboard?.readText();
+      if (text) {
+        setLongUrl(text.trim());
+        if (cooldownSeconds === 0) setError(null);
+      }
+    } catch {
+      // Clipboard read permission denied or unavailable; ignore silently.
+    }
+  }
+
+  async function handleSuggestAlias() {
+    const validationError = validateHttpUrl(longUrl);
+    if (validationError) {
+      setError(validationError);
+      return;
+    }
+    setError(null);
+    setSuggesting(true);
+    try {
+      const res = await suggestAliases(longUrl.trim());
+      setSuggestions(res.suggestions);
+      if (res.category && !category) {
+        setCategory(res.category);
+      }
+      if (res.suggestions.length > 0 && !customAlias) {
+        setCustomAlias(res.suggestions[0]);
+      }
+    } catch {
+      setError('Unable to generate alias suggestions right now.');
+    } finally {
+      setSuggesting(false);
+    }
+  }
+
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     if (cooldownSeconds > 0 || loading) return;
@@ -49,9 +93,17 @@ export function ShortenerForm({ onSuccess }: ShortenerFormProps) {
     setError(null);
     setLoading(true);
     try {
-      const created = await shortenUrl({ longUrl: longUrl.trim(), ttlDays });
+      const created = await shortenUrl({
+        longUrl: longUrl.trim(),
+        ttlDays,
+        customAlias: customAlias.trim() || null,
+        category: category.trim() || null,
+      });
       onSuccess(created);
       setLongUrl('');
+      setCustomAlias('');
+      setCategory('');
+      setSuggestions([]);
     } catch (err) {
       if (err instanceof RateLimitError) {
         setCooldownSeconds(err.retryAfterSeconds);
@@ -70,34 +122,56 @@ export function ShortenerForm({ onSuccess }: ShortenerFormProps) {
 
   return (
     <form onSubmit={handleSubmit} className="card" noValidate>
+      <div className="hero-eyebrow">
+        <Sparkles size={13} />
+        <span>Edge-Cached URL Engine</span>
+      </div>
       <h1 className="hero-title">Shorten links at edge speed</h1>
       <p className="hero-subtitle">
-        Powered by distributed Base62 IDs, Redis cache-aside, and async click analytics.
+        Powered by distributed Base62 IDs, Redis cache-aside, Gemini AI safety, and async click analytics.
       </p>
 
       <div className="form-row">
-        <input
-          type="url"
-          className="input"
-          placeholder="https://example.com/very/long/path"
-          aria-label="Long URL"
-          value={longUrl}
-          onChange={(e) => setLongUrl(e.target.value)}
-          disabled={loading}
-        />
-        <select
-          className="select"
-          aria-label="Expiration"
-          value={ttlDays === null ? 'never' : String(ttlDays)}
-          onChange={(e) => setTtlDays(e.target.value === 'never' ? null : Number(e.target.value))}
-          disabled={loading}
-        >
-          {TTL_OPTIONS.map((opt) => (
-            <option key={opt.label} value={opt.value === null ? 'never' : String(opt.value)}>
-              {opt.label}
-            </option>
-          ))}
-        </select>
+        <div className="input-wrap">
+          <input
+            type="url"
+            className="input input-with-actions"
+            placeholder="https://example.com/very/long/path"
+            aria-label="Long URL"
+            value={longUrl}
+            onChange={(e) => {
+              setLongUrl(e.target.value);
+              if (cooldownSeconds === 0 && error) setError(null);
+            }}
+            disabled={loading}
+          />
+          <div className="input-actions">
+            {longUrl ? (
+              <button
+                type="button"
+                className="input-action-btn"
+                aria-label="Clear URL"
+                onClick={() => {
+                  setLongUrl('');
+                  if (cooldownSeconds === 0) setError(null);
+                }}
+              >
+                <X size={13} />
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="input-action-btn"
+                aria-label="Paste URL"
+                onClick={() => void handlePaste()}
+              >
+                <ClipboardPaste size={13} />
+                <span>Paste</span>
+              </button>
+            )}
+          </div>
+        </div>
+
         <button type="submit" className="btn-primary" disabled={isDisabled}>
           {loading ? (
             <>
@@ -114,6 +188,75 @@ export function ShortenerForm({ onSuccess }: ShortenerFormProps) {
           )}
         </button>
       </div>
+
+      <div className="form-meta-bar">
+        <div className="ttl-group" role="radiogroup" aria-label="Expiration">
+          <span className="ttl-label">Expires</span>
+          {TTL_OPTIONS.map((opt) => {
+            const active = ttlDays === opt.value;
+            return (
+              <button
+                key={opt.label}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                className={`ttl-pill ${active ? 'ttl-pill-active' : ''}`}
+                onClick={() => setTtlDays(opt.value)}
+                disabled={loading}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {isUrlValid && (
+          <span className="url-status-pill">
+            <CheckCircle2 size={14} />
+            <span>Valid HTTP/HTTPS destination</span>
+          </span>
+        )}
+      </div>
+
+      <div className="alias-row">
+        <div className="input-wrap alias-wrap">
+          <span className="input-prefix mono">/</span>
+          <input
+            type="text"
+            className="input alias-input mono"
+            placeholder="Optional custom alias (e.g. gh-rapidurl)"
+            aria-label="Custom Alias"
+            value={customAlias}
+            onChange={(e) => setCustomAlias(e.target.value)}
+            disabled={loading}
+          />
+        </div>
+        <button
+          type="button"
+          className="btn-secondary"
+          onClick={() => void handleSuggestAlias()}
+          disabled={loading || suggesting}
+        >
+          <Wand2 size={14} className={suggesting ? 'spin' : ''} />
+          <span>{suggesting ? 'Suggesting...' : 'Suggest Alias'}</span>
+        </button>
+        {category && <span className="badge badge-accent">{category}</span>}
+      </div>
+
+      {suggestions.length > 0 && (
+        <div className="chip-row" aria-label="Alias suggestions">
+          {suggestions.map((alias) => (
+            <button
+              key={alias}
+              type="button"
+              className={`chip mono ${customAlias === alias ? 'chip-active' : ''}`}
+              onClick={() => setCustomAlias(alias)}
+            >
+              /{alias}
+            </button>
+          ))}
+        </div>
+      )}
 
       {error && (
         <div className="alert-error" role="alert">

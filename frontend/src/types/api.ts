@@ -1,6 +1,8 @@
 export interface ShortenRequest {
   longUrl: string;
   ttlDays: number | null;
+  customAlias?: string | null;
+  category?: string | null;
 }
 
 export interface ShortenResponse {
@@ -9,6 +11,14 @@ export interface ShortenResponse {
   originalUrl: string;
   createdAt: string;
   expiresAt: string | null;
+  customAlias?: boolean;
+  category?: string | null;
+}
+
+export interface AliasSuggestionResponse {
+  suggestions: string[];
+  category: string;
+  aiGenerated: boolean;
 }
 
 export interface ApiErrorResponse {
@@ -37,4 +47,17 @@ export interface AnalyticsResponse {
   totalClicks: number;
   dailyClicks: DailyClickStat[];
   recentActivity: RecentClick[];
+}
+
+export interface AnalyticsInsightResponse {
+  shortCode: string;
+  summary: string;
+  aiGenerated: boolean;
+}
+
+export interface WebhookResponse {
+  shortCode: string;
+  webhookUrl: string;
+  thresholdClicks: number;
+  triggeredAt: string | null;
 }

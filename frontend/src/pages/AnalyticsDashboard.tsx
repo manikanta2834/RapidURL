@@ -1,14 +1,18 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, RefreshCw, Search, Trash2 } from 'lucide-react';
-import { deleteShortUrl, getAnalytics } from '../services/urlApi';
-import type { AnalyticsResponse } from '../types/api';
+import { ArrowLeft, Bell, RefreshCw, Search, Sparkles, Trash2 } from 'lucide-react';
+import { deleteShortUrl, getAnalytics, getAnalyticsInsights, saveWebhook } from '../services/urlApi';
+import type { AnalyticsInsightResponse, AnalyticsResponse, ShortenResponse } from '../types/api';
 
 interface AnalyticsDashboardProps {
   onDeleted: (code: string) => void;
+  recentLinks?: ShortenResponse[];
 }
 
-export default function AnalyticsDashboard({ onDeleted }: AnalyticsDashboardProps) {
+export default function AnalyticsDashboard({
+  onDeleted,
+  recentLinks = [],
+}: AnalyticsDashboardProps) {
   const { code } = useParams<{ code: string }>();
   const navigate = useNavigate();
 
@@ -18,6 +22,13 @@ export default function AnalyticsDashboard({ onDeleted }: AnalyticsDashboardProp
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+
+  const [insight, setInsight] = useState<AnalyticsInsightResponse | null>(null);
+  const [loadingInsight, setLoadingInsight] = useState(false);
+
+  const [webhookUrl, setWebhookUrl] = useState('');
+  const [thresholdClicks, setThresholdClicks] = useState('100');
+  const [webhookStatus, setWebhookStatus] = useState<string | null>(null);
 
   const load = useCallback(async (targetCode: string) => {
     setLoading(true);
@@ -37,6 +48,8 @@ export default function AnalyticsDashboard({ onDeleted }: AnalyticsDashboardProp
     if (code) {
       setLookupCode(code);
       setConfirmDelete(false);
+      setInsight(null);
+      setWebhookStatus(null);
       void load(code);
     } else {
       setData(null);
@@ -66,6 +79,31 @@ export default function AnalyticsDashboard({ onDeleted }: AnalyticsDashboardProp
     }
   }
 
+  async function handleGenerateInsight() {
+    if (!code || loadingInsight) return;
+    setLoadingInsight(true);
+    try {
+      const res = await getAnalyticsInsights(code);
+      setInsight(res);
+    } catch {
+      setError('Unable to generate AI insight right now.');
+    } finally {
+      setLoadingInsight(false);
+    }
+  }
+
+  async function handleSaveWebhook(e: FormEvent) {
+    e.preventDefault();
+    if (!code) return;
+    setWebhookStatus(null);
+    try {
+      const saved = await saveWebhook(code, webhookUrl.trim(), Number(thresholdClicks) || 100);
+      setWebhookStatus(`Alert armed for >= ${saved.thresholdClicks} clicks.`);
+    } catch (err) {
+      setWebhookStatus(err instanceof Error ? err.message : 'Failed to save webhook.');
+    }
+  }
+
   const chronologicalDaily = useMemo(() => {
     if (!data) return [];
     return [...data.dailyClicks].sort((a, b) => a.date.localeCompare(b.date));
@@ -80,30 +118,63 @@ export default function AnalyticsDashboard({ onDeleted }: AnalyticsDashboardProp
     return data.dailyClicks.reduce((best, cur) => (cur.clicks > best.clicks ? cur : best));
   }, [data]);
 
+  const avgDailyClicks = useMemo(() => {
+    if (!data || data.dailyClicks.length === 0) return '—';
+    return (data.totalClicks / data.dailyClicks.length).toFixed(1);
+  }, [data]);
+
   if (!code) {
     return (
       <div className="card">
         <div className="dash-header">
-          <h1 style={{ margin: 0, fontSize: '1.35rem' }}>Click Analytics Lookup</h1>
+          <div>
+            <h1 style={{ margin: 0, fontSize: '1.35rem' }}>Click Analytics Lookup</h1>
+            <p className="hero-subtitle" style={{ margin: '0.35rem 0 0' }}>
+              Inspect click trends, AI traffic summaries, and viral spike alerts for any short code.
+            </p>
+          </div>
           <Link to="/" className="btn-secondary">
             <ArrowLeft size={15} />
             <span>Back</span>
           </Link>
         </div>
-        <form onSubmit={handleLookup} className="form-row" style={{ marginTop: '1rem' }}>
-          <input
-            type="text"
-            className="input"
-            placeholder="Enter short code (e.g. 6LAze)"
-            aria-label="Short code"
-            value={lookupCode}
-            onChange={(e) => setLookupCode(e.target.value)}
-          />
+
+        <form onSubmit={handleLookup} className="form-row" style={{ marginTop: '1.1rem' }}>
+          <div className="input-wrap">
+            <span className="input-prefix mono">/</span>
+            <input
+              type="text"
+              className="input input-with-prefix mono"
+              placeholder="Enter short code (e.g. 6LAze)"
+              aria-label="Short code"
+              value={lookupCode}
+              onChange={(e) => setLookupCode(e.target.value)}
+            />
+          </div>
           <button type="submit" className="btn-primary">
             <Search size={15} />
             <span>View Analytics</span>
           </button>
         </form>
+
+        {recentLinks.length > 0 && (
+          <div style={{ marginTop: '1.25rem' }}>
+            <div className="kpi-label" style={{ marginBottom: '0.5rem' }}>
+              Quick-pick from your recent links
+            </div>
+            <div className="chip-row" style={{ marginTop: 0 }}>
+              {recentLinks.slice(0, 8).map((item) => (
+                <Link
+                  key={item.code}
+                  to={`/dashboard/${encodeURIComponent(item.code)}`}
+                  className="chip mono"
+                >
+                  /{item.code}
+                </Link>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     );
   }
@@ -118,10 +189,21 @@ export default function AnalyticsDashboard({ onDeleted }: AnalyticsDashboardProp
               <span>Back to Shortener</span>
             </Link>
             <h1 style={{ margin: 0, fontSize: '1.4rem' }}>
-              Analytics: <span style={{ color: '#a5b4fc' }}>/{code}</span>
+              Analytics: <span className="mono" style={{ color: '#a5b4fc' }}>/{code}</span>
             </h1>
           </div>
           <div className="result-actions">
+            {data && (
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={() => void handleGenerateInsight()}
+                disabled={loadingInsight}
+              >
+                <Sparkles size={14} className={loadingInsight ? 'spin' : ''} />
+                <span>{loadingInsight ? 'Analyzing...' : 'AI Insights'}</span>
+              </button>
+            )}
             <button
               type="button"
               className="btn-secondary"
@@ -172,6 +254,31 @@ export default function AnalyticsDashboard({ onDeleted }: AnalyticsDashboardProp
         )}
       </div>
 
+      {loading && !data && (
+        <div className="stack" aria-busy="true">
+          <div className="kpi-grid">
+            <div className="card skeleton" style={{ height: 84 }} />
+            <div className="card skeleton" style={{ height: 84 }} />
+            <div className="card skeleton" style={{ height: 84 }} />
+            <div className="card skeleton" style={{ height: 84 }} />
+          </div>
+          <div className="card skeleton" style={{ height: 210 }} />
+        </div>
+      )}
+
+      {insight && (
+        <section className="card card-ai" aria-label="AI Traffic Summary">
+          <div className="recent-header" style={{ marginBottom: '0.55rem' }}>
+            <h2 className="section-title" style={{ margin: 0, display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
+              <Sparkles size={15} color="#a5b4fc" />
+              <span>AI Traffic Summary</span>
+            </h2>
+            <span className="badge badge-accent">{insight.aiGenerated ? 'Gemini AI' : 'Smart Summary'}</span>
+          </div>
+          <p style={{ margin: 0, color: 'var(--text)', lineHeight: 1.55 }}>{insight.summary}</p>
+        </section>
+      )}
+
       {data && (
         <>
           <div className="kpi-grid">
@@ -189,6 +296,10 @@ export default function AnalyticsDashboard({ onDeleted }: AnalyticsDashboardProp
               <span className="kpi-label">Active Days</span>
               <strong className="kpi-value">{data.dailyClicks.length}</strong>
             </div>
+            <div className="card kpi-card">
+              <span className="kpi-label">Avg / Active Day</span>
+              <strong className="kpi-value">{avgDailyClicks}</strong>
+            </div>
           </div>
 
           <section className="card">
@@ -199,11 +310,15 @@ export default function AnalyticsDashboard({ onDeleted }: AnalyticsDashboardProp
               <div className="bar-chart" role="img" aria-label="Daily clicks bar chart">
                 {chronologicalDaily.map((item) => {
                   const pct = Math.max(8, Math.round((item.clicks / maxDailyClicks) * 100));
+                  const isPeak = peakDay?.date === item.date && item.clicks > 0;
                   return (
                     <div key={item.date} className="bar-col" title={`${item.date}: ${item.clicks} clicks`}>
                       <span className="bar-count">{item.clicks}</span>
                       <div className="bar-track">
-                        <div className="bar-fill" style={{ height: `${pct}%` }} />
+                        <div
+                          className={`bar-fill ${isPeak ? 'bar-fill-peak' : ''}`}
+                          style={{ height: `${pct}%` }}
+                        />
                       </div>
                       <span className="bar-label">{item.date.slice(5)}</span>
                     </div>
@@ -230,8 +345,14 @@ export default function AnalyticsDashboard({ onDeleted }: AnalyticsDashboardProp
                   <tbody>
                     {data.recentActivity.map((ev) => (
                       <tr key={ev.eventId}>
-                        <td>{new Date(ev.timestamp).toLocaleString()}</td>
-                        <td>{ev.referrer || 'Direct'}</td>
+                        <td className="tabular">{new Date(ev.timestamp).toLocaleString()}</td>
+                        <td>
+                          {ev.referrer ? (
+                            ev.referrer
+                          ) : (
+                            <span className="badge">Direct</span>
+                          )}
+                        </td>
                         <td className="ua-cell" title={ev.userAgent}>
                           {ev.userAgent || 'Unknown'}
                         </td>
@@ -241,6 +362,34 @@ export default function AnalyticsDashboard({ onDeleted }: AnalyticsDashboardProp
                 </table>
               </div>
             )}
+          </section>
+
+          <section className="card">
+            <h2 className="section-title">Viral Spike Webhook Alert</h2>
+            <form onSubmit={handleSaveWebhook} className="form-row">
+              <input
+                type="url"
+                className="input"
+                placeholder="https://hooks.example.com/rapidurl"
+                aria-label="Webhook URL"
+                value={webhookUrl}
+                onChange={(e) => setWebhookUrl(e.target.value)}
+              />
+              <input
+                type="number"
+                min={1}
+                className="input tabular"
+                style={{ flex: '0 0 130px' }}
+                aria-label="Click Threshold"
+                value={thresholdClicks}
+                onChange={(e) => setThresholdClicks(e.target.value)}
+              />
+              <button type="submit" className="btn-secondary">
+                <Bell size={14} />
+                <span>Save Alert</span>
+              </button>
+            </form>
+            {webhookStatus && <p className="meta-text">{webhookStatus}</p>}
           </section>
         </>
       )}

@@ -28,16 +28,35 @@ public class UrlMapping {
     @Column(name = "expires_at")
     private Instant expiresAt;
 
+    @Column(name = "is_custom_alias", nullable = false)
+    private boolean customAlias;
+
+    @Column(name = "category", length = 32)
+    private String category;
+
     protected UrlMapping() {
         // JPA
     }
 
     public UrlMapping(Long id, String code, String longUrl, Instant createdAt, Instant expiresAt) {
+        this(id, code, longUrl, createdAt, expiresAt, false, null);
+    }
+
+    public UrlMapping(
+            Long id,
+            String code,
+            String longUrl,
+            Instant createdAt,
+            Instant expiresAt,
+            boolean customAlias,
+            String category) {
         this.id = id;
         this.code = code;
         this.longUrl = longUrl;
         this.createdAt = createdAt;
         this.expiresAt = expiresAt;
+        this.customAlias = customAlias;
+        this.category = category;
     }
 
     public boolean isExpired(Instant now) {
@@ -62,5 +81,13 @@ public class UrlMapping {
 
     public Instant getExpiresAt() {
         return expiresAt;
+    }
+
+    public boolean isCustomAlias() {
+        return customAlias;
+    }
+
+    public String getCategory() {
+        return category;
     }
 }

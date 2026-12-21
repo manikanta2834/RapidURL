@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState } from 'react';
-import { BrowserRouter, Link, Route, Routes } from 'react-router-dom';
-import { Link2 } from 'lucide-react';
+import { BrowserRouter, Link, NavLink, Route, Routes } from 'react-router-dom';
+import { BarChart3, Link2, Sparkles } from 'lucide-react';
 import { RecentLinksList } from './components/RecentLinksList';
 import { ShortResultCard } from './components/ShortResultCard';
 import { ShortenerForm } from './components/ShortenerForm';
@@ -40,17 +40,40 @@ export function App() {
       <div className="container">
         <header className="header">
           <Link to="/" className="brand">
-            <Link2 size={22} color="#818cf8" />
+            <span className="brand-mark" aria-hidden="true">
+              <Link2 size={18} color="#a5b4fc" />
+            </span>
             <span>RapidURL</span>
           </Link>
           <div className="header-actions">
-            <Link to="/dashboard" className="btn-ghost">
-              Analytics
-            </Link>
+            <nav className="nav-pills" aria-label="Primary navigation">
+              <NavLink
+                to="/"
+                end
+                className={({ isActive }) => `nav-link ${isActive ? 'nav-link-active' : ''}`}
+              >
+                <Sparkles size={14} />
+                <span>Shortener</span>
+              </NavLink>
+              <NavLink
+                to="/dashboard"
+                className={({ isActive }) => `nav-link ${isActive ? 'nav-link-active' : ''}`}
+              >
+                <BarChart3 size={14} />
+                <span>Analytics</span>
+              </NavLink>
+            </nav>
             <span className="badge">Distributed Edge UI</span>
           </div>
         </header>
-        <Suspense fallback={<div className="card">Loading analytics...</div>}>
+        <Suspense
+          fallback={
+            <div className="card stack" aria-busy="true">
+              <div className="skeleton" style={{ height: 28, width: '42%' }} />
+              <div className="skeleton" style={{ height: 84, width: '100%' }} />
+            </div>
+          }
+        >
           <Routes>
             <Route
               path="/"
@@ -60,11 +83,11 @@ export function App() {
             />
             <Route
               path="/dashboard"
-              element={<AnalyticsDashboard onDeleted={removeLink} />}
+              element={<AnalyticsDashboard onDeleted={removeLink} recentLinks={links} />}
             />
             <Route
               path="/dashboard/:code"
-              element={<AnalyticsDashboard onDeleted={removeLink} />}
+              element={<AnalyticsDashboard onDeleted={removeLink} recentLinks={links} />}
             />
           </Routes>
         </Suspense>

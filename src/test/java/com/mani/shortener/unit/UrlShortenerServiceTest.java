@@ -19,6 +19,8 @@ import com.mani.shortener.exception.UrlNotFoundException;
 import com.mani.shortener.id.IdGenerator;
 import com.mani.shortener.monitoring.MetricsService;
 import com.mani.shortener.repository.UrlMappingRepository;
+import com.mani.shortener.security.UrlSafetyService;
+import com.mani.shortener.service.ReservedCodeValidator;
 import com.mani.shortener.service.UrlShortenerService;
 import com.mani.shortener.service.UrlValidationService;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -45,10 +47,13 @@ class UrlShortenerServiceTest {
         cacheService = mock(UrlCacheService.class);
         when(cacheService.get(any())).thenReturn(new LookupResult.Miss());
         clock = Clock.fixed(Instant.parse("2026-12-18T00:00:00Z"), ZoneOffset.UTC);
+        UrlSafetyService safetyService = mock(UrlSafetyService.class);
         service = new UrlShortenerService(
                 repository,
                 idGenerator,
                 new UrlValidationService(),
+                new ReservedCodeValidator(),
+                safetyService,
                 cacheService,
                 new MetricsService(new SimpleMeterRegistry()),
                 "http://localhost:8080/",
@@ -127,5 +132,19 @@ class UrlShortenerServiceTest {
         assertThatThrownBy(() -> service.resolve("6LAze"))
                 .isInstanceOf(UrlExpiredException.class);
         verify(cacheService, never()).put(any(), any(), any());
+    }
+
+    @Test
+    void shortenShouldSupportCustomAliasAndCategory() {
+        when(idGenerator.nextId()).thenReturn(100_000_001L);
+        when(repository.saveAndFlush(any(UrlMapping.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        ShortenResponse res = service.shorten(new ShortenRequest(
+                "https://github.com/manikanta2834", 7L, "gh-mani", "Developer"));
+
+        assertThat(res.code()).isEqualTo("gh-mani");
+        assertThat(res.shortUrl()).isEqualTo("http://localhost:8080/gh-mani");
+        assertThat(res.customAlias()).isTrue();
+        assertThat(res.category()).isEqualTo("Developer");
     }
 }

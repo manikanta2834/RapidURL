@@ -70,3 +70,8 @@ app:
   analytics:
     stream-key: ${ANALYTICS_STREAM_KEY:stream:clicks}
     ip-hash-salt: ${ANALYTICS_IP_HASH_SALT:local-dev-salt}
+  ai:
+    enabled: ${AI_ENABLED:true}
+    api-key: ${GEMINI_API_KEY:}
+    model: ${GEMINI_MODEL:gemini-2.5-flash}
+    timeout-ms: ${AI_TIMEOUT_MS:2500}

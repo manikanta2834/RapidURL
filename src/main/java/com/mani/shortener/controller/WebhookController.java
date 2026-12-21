@@ -1,0 +1,36 @@
+package com.mani.shortener.controller;
+
+import com.mani.shortener.dto.WebhookRequest;
+import com.mani.shortener.dto.WebhookResponse;
+import com.mani.shortener.service.WebhookService;
+import jakarta.validation.Valid;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api/v1/urls/{code}/webhook")
+public class WebhookController {
+
+    private final WebhookService webhookService;
+
+    public WebhookController(WebhookService webhookService) {
+        this.webhookService = webhookService;
+    }
+
+    @PostMapping
+    public ResponseEntity<WebhookResponse> upsert(
+            @PathVariable String code,
+            @Valid @RequestBody WebhookRequest request) {
+        return ResponseEntity.ok(webhookService.upsert(code, request));
+    }
+
+    @GetMapping
+    public ResponseEntity<WebhookResponse> get(@PathVariable String code) {
+        return ResponseEntity.ok(webhookService.get(code));
+    }
+}

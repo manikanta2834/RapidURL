@@ -94,6 +94,15 @@ class UrlControllerWebMvcTest {
     }
 
     @Test
+    void postShortenWithInvalidCustomAliasShouldReturn400() throws Exception {
+        mockMvc.perform(post("/api/v1/urls")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"longUrl\":\"https://example.com\",\"customAlias\":\"a!\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
+    }
+
+    @Test
     void getRedirectShouldReturn302WithLocation() throws Exception {
         when(service.resolve("6LAze")).thenReturn("https://example.com/long");
 

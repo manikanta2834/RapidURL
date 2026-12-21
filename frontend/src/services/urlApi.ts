@@ -1,4 +1,12 @@
-import type { AnalyticsResponse, ApiErrorResponse, ShortenRequest, ShortenResponse } from '../types/api';
+import type {
+  AliasSuggestionResponse,
+  AnalyticsInsightResponse,
+  AnalyticsResponse,
+  ApiErrorResponse,
+  ShortenRequest,
+  ShortenResponse,
+  WebhookResponse,
+} from '../types/api';
 
 export class RateLimitError extends Error {
   readonly retryAfterSeconds: number;
@@ -63,4 +71,47 @@ export async function deleteShortUrl(code: string): Promise<void> {
   if (!response.ok && response.status !== 204) {
     throw new Error(`Failed to delete short URL (${response.status})`);
   }
+}
+
+export async function suggestAliases(longUrl: string): Promise<AliasSuggestionResponse> {
+  const response = await fetch('/api/v1/ai/suggest-alias', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ longUrl }),
+  });
+  if (!response.ok) {
+    throw new Error(`Failed to suggest aliases (${response.status})`);
+  }
+  return (await response.json()) as AliasSuggestionResponse;
+}
+
+export async function getAnalyticsInsights(code: string): Promise<AnalyticsInsightResponse> {
+  const response = await fetch(`/api/v1/analytics/${encodeURIComponent(code)}/insights`);
+  if (!response.ok) {
+    throw new Error(`Failed to load insights (${response.status})`);
+  }
+  return (await response.json()) as AnalyticsInsightResponse;
+}
+
+export async function saveWebhook(
+  code: string,
+  webhookUrl: string,
+  thresholdClicks: number
+): Promise<WebhookResponse> {
+  const response = await fetch(`/api/v1/urls/${encodeURIComponent(code)}/webhook`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ webhookUrl, thresholdClicks }),
+  });
+  if (!response.ok) {
+    let message = `Failed to save webhook (${response.status})`;
+    try {
+      const errBody = (await response.json()) as Partial<ApiErrorResponse>;
+      if (errBody.message) message = errBody.message;
+    } catch {
+      // Ignore
+    }
+    throw new Error(message);
+  }
+  return (await response.json()) as WebhookResponse;
 }

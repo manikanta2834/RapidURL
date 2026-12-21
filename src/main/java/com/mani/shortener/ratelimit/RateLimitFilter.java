@@ -72,7 +72,8 @@ public class RateLimitFilter extends OncePerRequestFilter {
         String path = request.getRequestURI();
         String method = request.getMethod();
 
-        boolean isCreate = "POST".equalsIgnoreCase(method) && "/api/v1/urls".equals(path);
+        boolean isCreate = "POST".equalsIgnoreCase(method)
+                && ("/api/v1/urls".equals(path) || path.startsWith("/api/v1/ai/"));
         boolean isRedirect = "GET".equalsIgnoreCase(method) && !path.startsWith("/api/");
 
         if (!isCreate && !isRedirect) {

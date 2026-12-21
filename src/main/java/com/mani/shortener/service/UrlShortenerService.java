@@ -12,6 +12,7 @@ import com.mani.shortener.id.Base62Encoder;
 import com.mani.shortener.id.IdGenerator;
 import com.mani.shortener.monitoring.MetricsService;
 import com.mani.shortener.repository.UrlMappingRepository;
+import com.mani.shortener.security.UrlSafetyService;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -30,6 +31,8 @@ public class UrlShortenerService {
     private final UrlMappingRepository repository;
     private final IdGenerator idGenerator;
     private final UrlValidationService validationService;
+    private final ReservedCodeValidator reservedCodeValidator;
+    private final UrlSafetyService safetyService;
     private final UrlCacheService cacheService;
     private final MetricsService metricsService;
     private final String baseUrl;
@@ -40,6 +43,8 @@ public class UrlShortenerService {
             UrlMappingRepository repository,
             IdGenerator idGenerator,
             UrlValidationService validationService,
+            ReservedCodeValidator reservedCodeValidator,
+            UrlSafetyService safetyService,
             UrlCacheService cacheService,
             MetricsService metricsService,
             @Value("${app.base-url}") String baseUrl,
@@ -47,6 +52,8 @@ public class UrlShortenerService {
         this.repository = repository;
         this.idGenerator = idGenerator;
         this.validationService = validationService;
+        this.reservedCodeValidator = reservedCodeValidator;
+        this.safetyService = safetyService;
         this.cacheService = cacheService;
         this.metricsService = metricsService;
         this.baseUrl = baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
@@ -56,19 +63,35 @@ public class UrlShortenerService {
     @Transactional
     public ShortenResponse shorten(ShortenRequest request) {
         String normalizedUrl = validationService.validateAndNormalize(request.longUrl());
+        safetyService.checkSafe(normalizedUrl);
         Instant now = clock.instant();
         Instant expiresAt = request.ttlDays() != null
                 ? now.plus(Duration.ofDays(request.ttlDays()))
                 : null;
 
-        long id = idGenerator.nextId();
-        String code = Base62Encoder.encode(id);
+        boolean isCustom = request.customAlias() != null && !request.customAlias().isBlank();
+        String code;
+        if (isCustom) {
+            code = request.customAlias().trim();
+            reservedCodeValidator.validateNotReserved(code);
+        } else {
+            code = null;
+        }
 
-        UrlMapping mapping = new UrlMapping(id, code, normalizedUrl, now, expiresAt);
+        long id = idGenerator.nextId();
+        if (!isCustom) {
+            code = Base62Encoder.encode(id);
+        }
+
+        String category = (request.category() != null && !request.category().isBlank())
+                ? request.category().trim()
+                : null;
+
+        UrlMapping mapping = new UrlMapping(id, code, normalizedUrl, now, expiresAt, isCustom, category);
         try {
             repository.saveAndFlush(mapping);
         } catch (DataIntegrityViolationException ex) {
-            throw new CodeConflictException("Short code collision occurred for code: " + code, ex);
+            throw new CodeConflictException("Short code already in use: " + code, ex);
         }
 
         cacheService.evict(code);
@@ -79,7 +102,9 @@ public class UrlShortenerService {
                 baseUrl + "/" + code,
                 normalizedUrl,
                 now,
-                expiresAt
+                expiresAt,
+                isCustom,
+                category
         );
     }
 

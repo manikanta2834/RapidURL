@@ -100,4 +100,29 @@ describe('Shortener UI', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Shorten/i })).toBeEnabled();
   });
+
+  it('requests AI alias suggestions and populates chips', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          suggestions: ['gh-rapidurl', 'rapid-go'],
+          category: 'Developer',
+          aiGenerated: true,
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      )
+    );
+
+    render(<App />);
+    fireEvent.change(screen.getByLabelText('Long URL'), {
+      target: { value: 'https://github.com/manikanta2834/RapidURL' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Suggest Alias/i }));
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Alias suggestions')).toBeInTheDocument();
+    });
+    expect(screen.getByText('/gh-rapidurl')).toBeInTheDocument();
+    expect(screen.getByText('Developer')).toBeInTheDocument();
+  });
 });

@@ -1,6 +1,7 @@
 package com.mani.shortener.worker;
 
 import com.mani.shortener.worker.ClickEventRepository.ParsedClickEvent;
+import com.mani.shortener.worker.ClickEventRepository.TriggeredWebhook;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -29,6 +30,7 @@ import org.springframework.data.redis.connection.stream.StreamReadOptions;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestClient;
 
 /**
  * Redis Streams consumer group worker with batch processing, retry/backoff,
@@ -180,6 +182,7 @@ public class StreamConsumerService {
             try {
                 repository.saveBatchIdempotently(validEvents);
                 processedCounter.increment(validEvents.size());
+                dispatchWebhooks(validEvents);
                 return;
             } catch (Exception ex) {
                 failureCounter.increment();
@@ -192,6 +195,41 @@ public class StreamConsumerService {
                 }
                 sleepBackoff(attempt * 250L);
             }
+        }
+    }
+
+    private void dispatchWebhooks(List<ParsedClickEvent> events) {
+        try {
+            List<String> codes = events.stream().map(ParsedClickEvent::shortCode).distinct().toList();
+            List<TriggeredWebhook> triggered = repository.claimTriggeredWebhooks(codes);
+            if (triggered.isEmpty()) {
+                return;
+            }
+            var factory = new org.springframework.http.client.SimpleClientHttpRequestFactory();
+            factory.setConnectTimeout(Duration.ofSeconds(2));
+            factory.setReadTimeout(Duration.ofSeconds(2));
+            RestClient client = RestClient.builder().requestFactory(factory).build();
+
+            for (TriggeredWebhook wh : triggered) {
+                try {
+                    client.post()
+                            .uri(wh.webhookUrl())
+                            .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                            .body(Map.of(
+                                    "shortCode", wh.shortCode(),
+                                    "totalClicks", wh.totalClicks(),
+                                    "thresholdClicks", wh.thresholdClicks(),
+                                    "triggeredAt", Instant.now().toString()
+                            ))
+                            .retrieve()
+                            .toBodilessEntity();
+                    log.info("Dispatched spike webhook for shortCode={} totalClicks={}", wh.shortCode(), wh.totalClicks());
+                } catch (Exception ex) {
+                    log.warn("Failed to deliver spike webhook for shortCode={}: {}", wh.shortCode(), ex.getMessage());
+                }
+            }
+        } catch (Exception ex) {
+            log.warn("Webhook check skipped: {}", ex.getMessage());
         }
     }
 

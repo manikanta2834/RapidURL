@@ -61,6 +61,9 @@ services:
       TRUSTED_PROXY_CIDRS: ${TRUSTED_PROXY_CIDRS:-127.0.0.1/32,::1/128,172.16.0.0/12,10.0.0.0/8}
       ANALYTICS_STREAM_KEY: ${ANALYTICS_STREAM_KEY:-stream:clicks}
       ANALYTICS_IP_HASH_SALT: ${ANALYTICS_IP_HASH_SALT:-local-dev-salt}
+      AI_ENABLED: ${AI_ENABLED:-true}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
     depends_on:
       postgres:
         condition: service_healthy

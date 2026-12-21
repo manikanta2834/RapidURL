@@ -106,4 +106,49 @@ describe('AnalyticsDashboard', () => {
     expect(onDeleted).toHaveBeenCalledWith('6LAze');
     expect(fetchMock).toHaveBeenLastCalledWith('/api/v1/urls/6LAze', { method: 'DELETE' });
   });
+
+  it('loads AI Traffic Summary when AI Insights is clicked', async () => {
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            shortCode: '6LAze',
+            totalClicks: 20,
+            dailyClicks: [{ date: '2026-12-21', clicks: 20 }],
+            recentActivity: [],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            shortCode: '6LAze',
+            summary: 'Traffic peaked with 20 clicks today.',
+            aiGenerated: true,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )
+      );
+
+    render(
+      <MemoryRouter initialEntries={['/dashboard/6LAze']}>
+        <Routes>
+          <Route path="/dashboard/:code" element={<AnalyticsDashboard onDeleted={vi.fn()} />} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /AI Insights/i })).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /AI Insights/i }));
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('AI Traffic Summary')).toHaveTextContent(
+        'Traffic peaked with 20 clicks today.'
+      );
+    });
+  });
 });

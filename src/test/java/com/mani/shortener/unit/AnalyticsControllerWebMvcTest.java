@@ -6,12 +6,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.mani.shortener.controller.AnalyticsController;
+import com.mani.shortener.dto.AnalyticsInsightResponse;
 import com.mani.shortener.dto.AnalyticsResponse;
 import com.mani.shortener.dto.AnalyticsResponse.DailyClickStat;
 import com.mani.shortener.dto.AnalyticsResponse.RecentClick;
 import com.mani.shortener.exception.GlobalExceptionHandler;
 import com.mani.shortener.exception.UrlNotFoundException;
 import com.mani.shortener.ratelimit.RateLimitFilter;
+import com.mani.shortener.service.AiAnalyticsInsightService;
 import com.mani.shortener.service.AnalyticsQueryService;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -41,6 +43,9 @@ class AnalyticsControllerWebMvcTest {
     @MockitoBean
     private AnalyticsQueryService analyticsQueryService;
 
+    @MockitoBean
+    private AiAnalyticsInsightService insightService;
+
     @Test
     void shouldReturnAnalyticsForExistingShortCode() throws Exception {
         UUID eventId = UUID.fromString("550e8400-e29b-41d4-a716-446655440000");
@@ -66,5 +71,16 @@ class AnalyticsControllerWebMvcTest {
         mockMvc.perform(get("/api/v1/analytics/unknown"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404));
+    }
+
+    @Test
+    void shouldReturnAiInsightSummary() throws Exception {
+        when(insightService.getInsight("6LAze"))
+                .thenReturn(new AnalyticsInsightResponse("6LAze", "Traffic spiked 2x today.", true));
+
+        mockMvc.perform(get("/api/v1/analytics/6LAze/insights"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.summary").value("Traffic spiked 2x today."))
+                .andExpect(jsonPath("$.aiGenerated").value(true));
     }
 }
