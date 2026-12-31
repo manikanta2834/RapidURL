@@ -1,11 +1,15 @@
 package com.mani.shortener.unit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.mani.shortener.repository.UrlMappingRepository;
+import com.mani.shortener.service.DistributedLockService;
 import com.mani.shortener.service.UrlRetentionService;
 import java.time.Clock;
 import java.time.Duration;
@@ -29,5 +33,23 @@ class UrlRetentionServiceTest {
 
         assertThat(deleted).isEqualTo(4);
         verify(repo).deleteExpiredBefore(expectedCutoff);
+    }
+
+    @Test
+    void skipsPurgeWhenDistributedLockIsHeldByAnotherInstance() {
+        UrlMappingRepository repo = mock(UrlMappingRepository.class);
+        DistributedLockService lockService = mock(DistributedLockService.class);
+        when(lockService.tryAcquire(eq("lock:retention:purge"), any())).thenReturn(false);
+
+        UrlRetentionService service = new UrlRetentionService(
+                repo,
+                Clock.fixed(Instant.parse("2026-12-30T15:00:00Z"), ZoneOffset.UTC),
+                30,
+                lockService
+        );
+        int deleted = service.purgeExpiredLinks();
+
+        assertThat(deleted).isZero();
+        verify(repo, never()).deleteExpiredBefore(any());
     }
 }

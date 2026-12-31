@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -22,7 +23,9 @@ import com.mani.shortener.security.JwtProperties;
 import com.mani.shortener.security.JwtService;
 import com.mani.shortener.service.AuthService;
 import com.mani.shortener.service.AuthService.AuthResult;
+import com.mani.shortener.service.DistributedLockService;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
@@ -112,5 +115,25 @@ class AuthServiceTest {
         assertThatThrownBy(() -> authService.refresh("replayed-token"))
                 .isInstanceOf(InvalidRefreshTokenException.class);
         verify(refreshTokenRepository).revokeFamily(eq(family), eq(NOW));
+    }
+
+    @Test
+    void skipsTokenCleanupWhenDistributedLockIsHeld() {
+        DistributedLockService lockService = mock(DistributedLockService.class);
+        when(lockService.tryAcquire(eq("lock:auth:cleanup"), any(Duration.class))).thenReturn(false);
+
+        JwtProperties props = new JwtProperties("0123456789abcdef0123456789abcdef", 15, 7, false);
+        AuthService lockedService = new AuthService(
+                userRepository,
+                refreshTokenRepository,
+                passwordEncoder,
+                jwtService,
+                props,
+                Clock.fixed(NOW, ZoneOffset.UTC),
+                lockService
+        );
+
+        lockedService.cleanupExpiredTokens();
+        verify(refreshTokenRepository, never()).deleteExpiredOrRevokedBefore(any());
     }
 }

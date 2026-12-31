@@ -214,6 +214,26 @@ services:
     networks:
       - shortener-net
 
+  alertmanager:
+    image: prom/alertmanager:v0.28.1
+    container_name: rapidurl-alertmanager
+    ports:
+      - "127.0.0.1:9093:9093"
+    volumes:
+      - ./monitoring/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:9093/-/healthy | grep -q OK"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - shortener-net
+
   prometheus:
     image: prom/prometheus:v3.2.1
     container_name: rapidurl-prometheus
@@ -227,6 +247,7 @@ services:
       - app-2
       - app-3
       - analytics-worker
+      - alertmanager
     restart: unless-stopped
     networks:
       - shortener-net

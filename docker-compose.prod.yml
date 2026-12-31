@@ -19,6 +19,11 @@ services:
       APP_BASE_URL: ${APP_BASE_URL:?APP_BASE_URL must be set to your https domain}
       AUTH_COOKIE_SECURE: "true"
 
+  grafana:
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?GRAFANA_ADMIN_PASSWORD must be set}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+
   cloudflared:
     image: cloudflare/cloudflared:latest
     container_name: rapidurl-cloudflared

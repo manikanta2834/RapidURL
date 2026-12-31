@@ -27,6 +27,7 @@ import java.util.Locale;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -42,6 +43,8 @@ public class AuthService {
     private static final Logger log = LoggerFactory.getLogger(AuthService.class);
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
     private static final HexFormat HEX = HexFormat.of();
+    private static final String CLEANUP_LOCK_KEY = "lock:auth:cleanup";
+    private static final Duration CLEANUP_LOCK_TTL = Duration.ofMinutes(5);
 
     private final UserRepository userRepository;
     private final RefreshTokenRepository refreshTokenRepository;
@@ -49,6 +52,7 @@ public class AuthService {
     private final JwtService jwtService;
     private final JwtProperties jwtProperties;
     private final Clock clock;
+    private final DistributedLockService lockService;
     private final String dummyPasswordHash;
 
     public AuthService(
@@ -58,12 +62,25 @@ public class AuthService {
             JwtService jwtService,
             JwtProperties jwtProperties,
             Clock clock) {
+        this(userRepository, refreshTokenRepository, passwordEncoder, jwtService, jwtProperties, clock, DistributedLockService.noop());
+    }
+
+    @Autowired
+    public AuthService(
+            UserRepository userRepository,
+            RefreshTokenRepository refreshTokenRepository,
+            PasswordEncoder passwordEncoder,
+            JwtService jwtService,
+            JwtProperties jwtProperties,
+            Clock clock,
+            DistributedLockService lockService) {
         this.userRepository = userRepository;
         this.refreshTokenRepository = refreshTokenRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.jwtProperties = jwtProperties;
         this.clock = clock;
+        this.lockService = lockService != null ? lockService : DistributedLockService.noop();
         this.dummyPasswordHash = passwordEncoder.encode("timing-guard-placeholder");
     }
 
@@ -165,6 +182,9 @@ public class AuthService {
     @Scheduled(cron = "0 0 3 * * *")
     @Transactional
     public void cleanupExpiredTokens() {
+        if (!lockService.tryAcquire(CLEANUP_LOCK_KEY, CLEANUP_LOCK_TTL)) {
+            return;
+        }
         Instant cutoff = clock.instant().minus(Duration.ofDays(1));
         int deleted = refreshTokenRepository.deleteExpiredOrRevokedBefore(cutoff);
         if (deleted > 0) {

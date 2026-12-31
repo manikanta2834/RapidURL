@@ -1,6 +1,7 @@
 param(
     [string]$BackupDir = "$PSScriptRoot\..\backups",
-    [int]$RetentionDays = 7
+    [int]$RetentionDays = 7,
+    [string]$SyncDir = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -28,7 +29,19 @@ if ($LASTEXITCODE -ne 0) {
 docker cp "rapidurl-postgres:$containerTmp" $outFile
 docker exec rapidurl-postgres rm -f $containerTmp | Out-Null
 
-$cutoff = (Get-Date).AddDays(-$RetentionDays)
-Get-ChildItem -Path $BackupDir -Filter "rapidurl-*.sql" | Where-Object { $_.LastWriteTime -lt $cutoff } | Remove-Item -Force
+$hash = (Get-FileHash -Path $outFile -Algorithm SHA256).Hash.ToLowerInvariant()
+$shaFile = "$outFile.sha256"
+[System.IO.File]::WriteAllText($shaFile, "$hash  $(Split-Path -Leaf $outFile)`n", (New-Object System.Text.UTF8Encoding($false)))
 
-Write-Host "Backup complete: $outFile"
+if ($SyncDir -and -not [string]::IsNullOrWhiteSpace($SyncDir)) {
+    New-Item -ItemType Directory -Force -Path $SyncDir | Out-Null
+    Copy-Item -Path $outFile -Destination $SyncDir -Force
+    Copy-Item -Path $shaFile -Destination $SyncDir -Force
+    $syncCutoff = (Get-Date).AddDays(-$RetentionDays)
+    Get-ChildItem -Path $SyncDir -Filter "rapidurl-*.sql*" | Where-Object { $_.LastWriteTime -lt $syncCutoff } | Remove-Item -Force
+}
+
+$cutoff = (Get-Date).AddDays(-$RetentionDays)
+Get-ChildItem -Path $BackupDir -Filter "rapidurl-*.sql*" | Where-Object { $_.LastWriteTime -lt $cutoff } | Remove-Item -Force
+
+Write-Host "Backup complete: $outFile (sha256: $hash)"
