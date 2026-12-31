@@ -1,0 +1,25 @@
+# Multi-stage Dockerfile for free PaaS deployments (Render / Koyeb) building from source.
+FROM maven:3.9.9-eclipse-temurin-21-alpine AS builder
+WORKDIR /build
+
+COPY pom.xml .
+COPY mvnw .
+COPY .mvn .mvn
+RUN mvn dependency:go-offline -B
+
+COPY src src
+RUN mvn package -DskipTests -B
+
+FROM eclipse-temurin:21-jre-alpine
+WORKDIR /app
+
+RUN apk add --no-cache wget && \
+    addgroup -S appgroup && \
+    adduser -S appuser -G appgroup
+
+COPY --from=builder --chown=appuser:appgroup /build/target/shortener-0.1.0-SNAPSHOT.jar app.jar
+
+USER appuser
+EXPOSE 8080
+
+ENTRYPOINT ["java", "-XX:+UseSerialGC", "-Xms128m", "-Xmx384m", "-Djava.security.egd=file:/dev/./urandom", "-jar", "/app/app.jar"]

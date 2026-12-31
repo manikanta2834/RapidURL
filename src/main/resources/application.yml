@@ -1,5 +1,5 @@
 server:
-  port: ${SERVER_PORT:8080}
+  port: ${PORT:${SERVER_PORT:8080}}
   shutdown: graceful
   tomcat:
     max-http-form-post-size: 64KB
@@ -14,7 +14,7 @@ spring:
   application:
     name: distributed-url-shortener
   datasource:
-    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:shortener}
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:shortener}?sslmode=${POSTGRES_SSL_MODE:prefer}
     username: ${POSTGRES_USER:shortener}
     password: ${POSTGRES_PASSWORD:}
     hikari:
@@ -37,6 +37,8 @@ spring:
       host: ${REDIS_HOST:localhost}
       port: ${REDIS_PORT:6379}
       password: ${REDIS_PASSWORD:}
+      ssl:
+        enabled: ${REDIS_SSL_ENABLED:false}
       timeout: 500ms
       lettuce:
         pool:
