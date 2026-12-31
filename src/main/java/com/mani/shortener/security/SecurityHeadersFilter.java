@@ -27,6 +27,9 @@ public class SecurityHeadersFilter extends OncePerRequestFilter {
         response.setHeader("Referrer-Policy", "no-referrer");
         response.setHeader("X-XSS-Protection", "0");
         response.setHeader("Permissions-Policy", "geolocation=(), microphone=(), camera=()");
+        if (request.isSecure() || "https".equalsIgnoreCase(request.getHeader("X-Forwarded-Proto"))) {
+            response.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+        }
         filterChain.doFilter(request, response);
     }
 }

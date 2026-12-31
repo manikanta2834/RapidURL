@@ -3,6 +3,7 @@ package com.mani.shortener.service;
 import com.mani.shortener.cache.UrlCacheService;
 import com.mani.shortener.cache.UrlCacheService.LookupResult;
 import com.mani.shortener.domain.UrlMapping;
+import com.mani.shortener.dto.PagedLinksResponse;
 import com.mani.shortener.dto.ShortenRequest;
 import com.mani.shortener.dto.ShortenResponse;
 import com.mani.shortener.exception.CodeConflictException;
@@ -12,13 +13,20 @@ import com.mani.shortener.id.Base62Encoder;
 import com.mani.shortener.id.IdGenerator;
 import com.mani.shortener.monitoring.MetricsService;
 import com.mani.shortener.repository.UrlMappingRepository;
+import com.mani.shortener.security.AuthenticatedUser;
+import com.mani.shortener.security.UrlOwnershipGuard;
 import com.mani.shortener.security.UrlSafetyService;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -62,6 +70,11 @@ public class UrlShortenerService {
 
     @Transactional
     public ShortenResponse shorten(ShortenRequest request) {
+        return shorten(request, null);
+    }
+
+    @Transactional
+    public ShortenResponse shorten(ShortenRequest request, UUID userId) {
         String normalizedUrl = validationService.validateAndNormalize(request.longUrl());
         safetyService.checkSafe(normalizedUrl);
         Instant now = clock.instant();
@@ -87,7 +100,7 @@ public class UrlShortenerService {
                 ? request.category().trim()
                 : null;
 
-        UrlMapping mapping = new UrlMapping(id, code, normalizedUrl, now, expiresAt, isCustom, category);
+        UrlMapping mapping = new UrlMapping(id, code, normalizedUrl, now, expiresAt, isCustom, category, userId);
         try {
             repository.saveAndFlush(mapping);
         } catch (DataIntegrityViolationException ex) {
@@ -156,6 +169,44 @@ public class UrlShortenerService {
             throw new UrlNotFoundException(code);
         }
         cacheService.evict(code);
+    }
+
+    @Transactional
+    public void delete(String code, AuthenticatedUser user) {
+        if (user == null) {
+            throw new AccessDeniedException("Authentication required");
+        }
+        UrlMapping mapping = repository.findByCode(code)
+                .orElseThrow(() -> new UrlNotFoundException(code));
+        UrlOwnershipGuard.assertOwnerOrAdmin(mapping, user);
+        repository.delete(mapping);
+        cacheService.evict(code);
+    }
+
+    @Transactional(readOnly = true)
+    public PagedLinksResponse listByUser(UUID userId, int page, int size) {
+        int safePage = Math.max(page, 0);
+        int safeSize = Math.min(Math.max(size, 1), 50);
+        Page<UrlMapping> result = repository.findByUserIdOrderByCreatedAtDesc(
+                userId, PageRequest.of(safePage, safeSize));
+        List<ShortenResponse> items = result.getContent().stream()
+                .map(m -> new ShortenResponse(
+                        m.getCode(),
+                        baseUrl + "/" + m.getCode(),
+                        m.getLongUrl(),
+                        m.getCreatedAt(),
+                        m.getExpiresAt(),
+                        m.isCustomAlias(),
+                        m.getCategory()
+                ))
+                .toList();
+        return new PagedLinksResponse(
+                items,
+                result.getNumber(),
+                result.getSize(),
+                result.getTotalElements(),
+                result.getTotalPages()
+        );
     }
 
     private String handleCacheLookup(String code, LookupResult result) {

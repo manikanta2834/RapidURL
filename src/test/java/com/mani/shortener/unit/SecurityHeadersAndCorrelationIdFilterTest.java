@@ -22,6 +22,14 @@ class SecurityHeadersAndCorrelationIdFilterTest {
         assertThat(res.getHeader("X-Content-Type-Options")).isEqualTo("nosniff");
         assertThat(res.getHeader("X-Frame-Options")).isEqualTo("DENY");
         assertThat(res.getHeader("Referrer-Policy")).isEqualTo("no-referrer");
+        assertThat(res.getHeader("Strict-Transport-Security")).isNull();
+
+        MockHttpServletRequest httpsReq = new MockHttpServletRequest("GET", "/6LAze");
+        httpsReq.addHeader("X-Forwarded-Proto", "https");
+        MockHttpServletResponse httpsRes = new MockHttpServletResponse();
+        filter.doFilter(httpsReq, httpsRes, new MockFilterChain());
+        assertThat(httpsRes.getHeader("Strict-Transport-Security"))
+                .isEqualTo("max-age=31536000; includeSubDomains");
     }
 
     @Test

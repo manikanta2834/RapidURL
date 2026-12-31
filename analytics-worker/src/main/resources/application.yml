@@ -1,7 +1,10 @@
 server:
   port: ${WORKER_PORT:8081}
+  shutdown: graceful
 
 spring:
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
   application:
     name: analytics-worker
   datasource:
@@ -15,6 +18,7 @@ spring:
     redis:
       host: ${REDIS_HOST:localhost}
       port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
       timeout: 3000
 
 management:
@@ -35,3 +39,4 @@ worker:
   poll-block-ms: 2000
   pending-idle-ms: 30000
   max-retries: 3
+  webhook-signing-secret: ${WEBHOOK_SIGNING_SECRET:}

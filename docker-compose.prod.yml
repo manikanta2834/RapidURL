@@ -1,0 +1,31 @@
+# Production HTTPS + $0 Cloudflare Tunnel overlay.
+# Usage: docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+services:
+  app-1:
+    environment:
+      SPRING_PROFILES_ACTIVE: docker,prod
+      APP_BASE_URL: ${APP_BASE_URL:?APP_BASE_URL must be set to your https domain}
+      AUTH_COOKIE_SECURE: "true"
+
+  app-2:
+    environment:
+      SPRING_PROFILES_ACTIVE: docker,prod
+      APP_BASE_URL: ${APP_BASE_URL:?APP_BASE_URL must be set to your https domain}
+      AUTH_COOKIE_SECURE: "true"
+
+  app-3:
+    environment:
+      SPRING_PROFILES_ACTIVE: docker,prod
+      APP_BASE_URL: ${APP_BASE_URL:?APP_BASE_URL must be set to your https domain}
+      AUTH_COOKIE_SECURE: "true"
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: rapidurl-cloudflared
+    command: ["tunnel", "--no-autoupdate", "run", "--token", "${CLOUDFLARE_TUNNEL_TOKEN:?CLOUDFLARE_TUNNEL_TOKEN must be set}"]
+    depends_on:
+      nginx:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - shortener-net

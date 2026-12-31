@@ -23,7 +23,8 @@ public class ReservedCodeValidator {
             "health",
             "metrics",
             "admin",
-            "login"
+            "login",
+            "register"
     );
 
     public void validateNotReserved(String code) {

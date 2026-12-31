@@ -37,6 +37,10 @@ public class WebhookUrlValidator {
             throw new InvalidUrlException("Webhook URL must use https scheme");
         }
 
+        if (uri.getRawUserInfo() != null) {
+            throw new InvalidUrlException("Webhook URL must not contain embedded user credentials");
+        }
+
         String host = uri.getHost();
         if (host == null || host.isBlank()) {
             throw new InvalidUrlException("Webhook URL must include a valid host");
@@ -45,7 +49,7 @@ public class WebhookUrlValidator {
         try {
             InetAddress[] resolved = InetAddress.getAllByName(host);
             for (InetAddress addr : resolved) {
-                if (isRestrictedAddress(addr)) {
+                if (IpAddressGuards.isRestrictedAddress(addr)) {
                     throw new InvalidUrlException("Webhook host resolves to a restricted private or loopback IP");
                 }
             }
@@ -54,13 +58,5 @@ public class WebhookUrlValidator {
         }
 
         return uri.toString();
-    }
-
-    private boolean isRestrictedAddress(InetAddress addr) {
-        return addr.isLoopbackAddress()
-                || addr.isSiteLocalAddress()
-                || addr.isLinkLocalAddress()
-                || addr.isAnyLocalAddress()
-                || addr.isMulticastAddress();
     }
 }

@@ -147,4 +147,37 @@ class UrlShortenerServiceTest {
         assertThat(res.customAlias()).isTrue();
         assertThat(res.category()).isEqualTo("Developer");
     }
+
+    @Test
+    void deleteWithUserEnforcesOwnershipAndListByUserReturnsPagedLinks() {
+        java.util.UUID ownerId = java.util.UUID.randomUUID();
+        java.util.UUID otherId = java.util.UUID.randomUUID();
+        com.mani.shortener.security.AuthenticatedUser owner =
+                new com.mani.shortener.security.AuthenticatedUser(ownerId, "owner@example.com", com.mani.shortener.domain.UserRole.USER);
+        com.mani.shortener.security.AuthenticatedUser other =
+                new com.mani.shortener.security.AuthenticatedUser(otherId, "other@example.com", com.mani.shortener.domain.UserRole.USER);
+
+        UrlMapping owned = new UrlMapping(
+                100_000_002L, "own2", "https://example.com/owned", clock.instant(), null, false, null, ownerId);
+        when(repository.findByCode("own2")).thenReturn(Optional.of(owned));
+
+        assertThatThrownBy(() -> service.delete("own2", other))
+                .isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
+        verify(repository, never()).delete(any());
+        verify(cacheService, never()).evict("own2");
+
+        service.delete("own2", owner);
+        verify(repository).delete(owned);
+        verify(cacheService).evict("own2");
+
+        org.springframework.data.domain.Page<UrlMapping> page =
+                new org.springframework.data.domain.PageImpl<>(java.util.List.of(owned));
+        when(repository.findByUserIdOrderByCreatedAtDesc(
+                org.mockito.ArgumentMatchers.eq(ownerId), any(org.springframework.data.domain.Pageable.class)))
+                .thenReturn(page);
+
+        var listed = service.listByUser(ownerId, -1, 200);
+        assertThat(listed.totalElements()).isEqualTo(1);
+        assertThat(listed.items().get(0).shortUrl()).isEqualTo("http://localhost:8080/own2");
+    }
 }

@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Bell, RefreshCw, Search, Sparkles, Trash2 } from 'lucide-react';
-import { deleteShortUrl, getAnalytics, getAnalyticsInsights, saveWebhook } from '../services/urlApi';
-import type { AnalyticsInsightResponse, AnalyticsResponse, ShortenResponse } from '../types/api';
+import { ArrowLeft, Bell, RefreshCw, Search, ShieldCheck, Sparkles, Trash2 } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { deleteShortUrl, getAnalytics, getAnalyticsInsights, getSystemMetrics, saveWebhook } from '../services/urlApi';
+import type { AnalyticsInsightResponse, AnalyticsResponse, ShortenResponse, SystemMetricsResponse } from '../types/api';
 
 interface AnalyticsDashboardProps {
   onDeleted: (code: string) => void;
@@ -15,7 +16,10 @@ export default function AnalyticsDashboard({
 }: AnalyticsDashboardProps) {
   const { code } = useParams<{ code: string }>();
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'ADMIN';
 
+  const [systemMetrics, setSystemMetrics] = useState<SystemMetricsResponse | null>(null);
   const [lookupCode, setLookupCode] = useState(code ?? '');
   const [data, setData] = useState<AnalyticsResponse | null>(null);
   const [loading, setLoading] = useState(Boolean(code));
@@ -43,6 +47,22 @@ export default function AnalyticsDashboard({
       setLoading(false);
     }
   }, []);
+
+  const loadSystemMetrics = useCallback(async () => {
+    if (!isAdmin) {
+      setSystemMetrics(null);
+      return;
+    }
+    try {
+      setSystemMetrics(await getSystemMetrics());
+    } catch {
+      // Ignore if unavailable
+    }
+  }, [isAdmin]);
+
+  useEffect(() => {
+    void loadSystemMetrics();
+  }, [loadSystemMetrics]);
 
   useEffect(() => {
     if (code) {
@@ -172,6 +192,51 @@ export default function AnalyticsDashboard({
                   /{item.code}
                 </Link>
               ))}
+            </div>
+          </div>
+        )}
+
+        {isAdmin && systemMetrics && (
+          <div style={{ marginTop: '1.5rem', paddingTop: '1.25rem', borderTop: '1px solid var(--border)' }} aria-label="Admin System Health">
+            <div className="recent-header" style={{ marginBottom: '0.75rem' }}>
+              <h2 className="section-title" style={{ margin: 0, display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
+                <ShieldCheck size={16} color="#34d399" />
+                <span>Admin System Health</span>
+              </h2>
+              <div style={{ display: 'flex', gap: '0.45rem', alignItems: 'center', flexWrap: 'wrap' }}>
+                <span className={`badge ${systemMetrics.postgresStatus === 'UP' ? 'badge-success' : ''}`}>
+                  PostgreSQL: {systemMetrics.postgresStatus}
+                </span>
+                <span className={`badge ${systemMetrics.redisStatus === 'UP' ? 'badge-success' : ''}`}>
+                  Redis: {systemMetrics.redisStatus}
+                </span>
+                <button
+                  type="button"
+                  className="btn-ghost"
+                  onClick={() => void loadSystemMetrics()}
+                >
+                  <RefreshCw size={13} />
+                  <span>Refresh</span>
+                </button>
+              </div>
+            </div>
+            <div className="kpi-grid">
+              <div className="feature-tile">
+                <span className="kpi-label">Cache Hit Ratio</span>
+                <strong className="kpi-value" style={{ display: 'block' }}>{systemMetrics.cacheHitRatioPercent}%</strong>
+              </div>
+              <div className="feature-tile">
+                <span className="kpi-label">URLs Created</span>
+                <strong className="kpi-value" style={{ display: 'block' }}>{systemMetrics.urlsCreated}</strong>
+              </div>
+              <div className="feature-tile">
+                <span className="kpi-label">Total Redirects</span>
+                <strong className="kpi-value" style={{ display: 'block' }}>{systemMetrics.redirects}</strong>
+              </div>
+              <div className="feature-tile">
+                <span className="kpi-label">429 Rate Limited</span>
+                <strong className="kpi-value" style={{ display: 'block' }}>{systemMetrics.rateLimitRejected}</strong>
+              </div>
             </div>
           </div>
         )}

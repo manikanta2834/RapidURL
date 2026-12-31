@@ -13,6 +13,7 @@ import com.mani.shortener.dto.AnalyticsResponse.RecentClick;
 import com.mani.shortener.exception.GlobalExceptionHandler;
 import com.mani.shortener.exception.UrlNotFoundException;
 import com.mani.shortener.ratelimit.RateLimitFilter;
+import com.mani.shortener.security.UrlOwnershipGuard;
 import com.mani.shortener.service.AiAnalyticsInsightService;
 import com.mani.shortener.service.AnalyticsQueryService;
 import java.time.Instant;
@@ -45,6 +46,9 @@ class AnalyticsControllerWebMvcTest {
 
     @MockitoBean
     private AiAnalyticsInsightService insightService;
+
+    @MockitoBean
+    private UrlOwnershipGuard ownershipGuard;
 
     @Test
     void shouldReturnAnalyticsForExistingShortCode() throws Exception {

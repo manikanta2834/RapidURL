@@ -5,6 +5,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.Instant;
+import java.util.UUID;
 
 /**
  * Persistent URL mapping entity stored in PostgreSQL.
@@ -34,12 +35,15 @@ public class UrlMapping {
     @Column(name = "category", length = 32)
     private String category;
 
+    @Column(name = "user_id")
+    private UUID userId;
+
     protected UrlMapping() {
         // JPA
     }
 
     public UrlMapping(Long id, String code, String longUrl, Instant createdAt, Instant expiresAt) {
-        this(id, code, longUrl, createdAt, expiresAt, false, null);
+        this(id, code, longUrl, createdAt, expiresAt, false, null, null);
     }
 
     public UrlMapping(
@@ -50,6 +54,18 @@ public class UrlMapping {
             Instant expiresAt,
             boolean customAlias,
             String category) {
+        this(id, code, longUrl, createdAt, expiresAt, customAlias, category, null);
+    }
+
+    public UrlMapping(
+            Long id,
+            String code,
+            String longUrl,
+            Instant createdAt,
+            Instant expiresAt,
+            boolean customAlias,
+            String category,
+            UUID userId) {
         this.id = id;
         this.code = code;
         this.longUrl = longUrl;
@@ -57,6 +73,7 @@ public class UrlMapping {
         this.expiresAt = expiresAt;
         this.customAlias = customAlias;
         this.category = category;
+        this.userId = userId;
     }
 
     public boolean isExpired(Instant now) {
@@ -89,5 +106,9 @@ public class UrlMapping {
 
     public String getCategory() {
         return category;
+    }
+
+    public UUID getUserId() {
+        return userId;
     }
 }

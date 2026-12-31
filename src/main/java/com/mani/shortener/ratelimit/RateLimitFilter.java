@@ -9,8 +9,10 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import org.slf4j.MDC;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
@@ -35,7 +37,33 @@ public class RateLimitFilter extends OncePerRequestFilter {
     private final int createWindowSeconds;
     private final int redirectLimit;
     private final int redirectWindowSeconds;
+    private final int authLimit;
+    private final int authWindowSeconds;
 
+    public RateLimitFilter(
+            RateLimiter rateLimiter,
+            ClientIpResolver ipResolver,
+            ObjectMapper objectMapper,
+            MetricsService metricsService,
+            int createLimit,
+            int createWindowSeconds,
+            int redirectLimit,
+            int redirectWindowSeconds) {
+        this(
+                rateLimiter,
+                ipResolver,
+                objectMapper,
+                metricsService,
+                createLimit,
+                createWindowSeconds,
+                redirectLimit,
+                redirectWindowSeconds,
+                10,
+                60
+        );
+    }
+
+    @Autowired
     public RateLimitFilter(
             RateLimiter rateLimiter,
             ClientIpResolver ipResolver,
@@ -44,7 +72,9 @@ public class RateLimitFilter extends OncePerRequestFilter {
             @Value("${app.rate-limit.create-limit:30}") int createLimit,
             @Value("${app.rate-limit.create-window-seconds:60}") int createWindowSeconds,
             @Value("${app.rate-limit.redirect-limit:300}") int redirectLimit,
-            @Value("${app.rate-limit.redirect-window-seconds:60}") int redirectWindowSeconds) {
+            @Value("${app.rate-limit.redirect-window-seconds:60}") int redirectWindowSeconds,
+            @Value("${app.rate-limit.auth-limit:10}") int authLimit,
+            @Value("${app.rate-limit.auth-window-seconds:60}") int authWindowSeconds) {
         this.rateLimiter = rateLimiter;
         this.ipResolver = ipResolver;
         this.objectMapper = objectMapper;
@@ -53,6 +83,8 @@ public class RateLimitFilter extends OncePerRequestFilter {
         this.createWindowSeconds = createWindowSeconds;
         this.redirectLimit = redirectLimit;
         this.redirectWindowSeconds = redirectWindowSeconds;
+        this.authLimit = authLimit;
+        this.authWindowSeconds = authWindowSeconds;
     }
 
     @Override
@@ -72,18 +104,23 @@ public class RateLimitFilter extends OncePerRequestFilter {
         String path = request.getRequestURI();
         String method = request.getMethod();
 
+        boolean isAuth = "POST".equalsIgnoreCase(method)
+                && ("/api/v1/auth/login".equals(path)
+                || "/api/v1/auth/register".equals(path)
+                || "/api/v1/auth/refresh".equals(path)
+                || "/api/v1/auth/logout".equals(path));
         boolean isCreate = "POST".equalsIgnoreCase(method)
                 && ("/api/v1/urls".equals(path) || path.startsWith("/api/v1/ai/"));
         boolean isRedirect = "GET".equalsIgnoreCase(method) && !path.startsWith("/api/");
 
-        if (!isCreate && !isRedirect) {
+        if (!isAuth && !isCreate && !isRedirect) {
             filterChain.doFilter(request, response);
             return;
         }
 
-        String group = isCreate ? "create" : "redirect";
-        int limit = isCreate ? createLimit : redirectLimit;
-        int windowSeconds = isCreate ? createWindowSeconds : redirectWindowSeconds;
+        String group = isAuth ? "auth" : (isCreate ? "create" : "redirect");
+        int limit = isAuth ? authLimit : (isCreate ? createLimit : redirectLimit);
+        int windowSeconds = isAuth ? authWindowSeconds : (isCreate ? createWindowSeconds : redirectWindowSeconds);
         String clientIp = ipResolver.resolve(request);
         String bucketKey = "rl:" + group + ":" + clientIp;
 
@@ -95,6 +132,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
             metricsService.recordRateLimitRejected();
             response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
             response.setHeader(HttpHeaders.RETRY_AFTER, String.valueOf(result.retryAfterSeconds()));
+            response.setCharacterEncoding(StandardCharsets.UTF_8.name());
             response.setContentType(MediaType.APPLICATION_JSON_VALUE);
 
             ApiErrorResponse body = new ApiErrorResponse(

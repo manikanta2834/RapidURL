@@ -68,7 +68,7 @@ class UrlControllerWebMvcTest {
 
     @Test
     void postShortenShouldReturn201() throws Exception {
-        when(service.shorten(any())).thenReturn(new ShortenResponse(
+        when(service.shorten(any(), any())).thenReturn(new ShortenResponse(
                 "6LAze",
                 "http://localhost:8080/6LAze",
                 "https://example.com/long",

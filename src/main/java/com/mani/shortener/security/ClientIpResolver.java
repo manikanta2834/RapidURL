@@ -28,24 +28,29 @@ public class ClientIpResolver {
             return remoteAddr;
         }
 
+        String cfConnectingIp = request.getHeader("CF-Connecting-IP");
+        if (isValidIpLiteral(cfConnectingIp)) {
+            return cfConnectingIp.trim();
+        }
+
         String xff = request.getHeader("X-Forwarded-For");
         if (xff != null && !xff.isBlank()) {
             String[] parts = xff.split(",");
-            // Walk right-to-left skipping trusted proxies to resist client-spoofed left-most entries.
+            // Walk right-to-left skipping trusted proxies and rejecting malformed entries.
             for (int i = parts.length - 1; i >= 0; i--) {
                 String candidate = parts[i].trim();
-                if (!candidate.isEmpty() && !isTrustedProxy(candidate)) {
+                if (isValidIpLiteral(candidate) && !isTrustedProxy(candidate)) {
                     return candidate;
                 }
             }
             String first = parts[0].trim();
-            if (!first.isEmpty()) {
+            if (isValidIpLiteral(first)) {
                 return first;
             }
         }
 
         String realIp = request.getHeader("X-Real-IP");
-        if (realIp != null && !realIp.isBlank()) {
+        if (isValidIpLiteral(realIp)) {
             return realIp.trim();
         }
         return remoteAddr;
@@ -66,6 +71,24 @@ public class ClientIpResolver {
             return false;
         }
         return false;
+    }
+
+    private static boolean isValidIpLiteral(String ip) {
+        if (ip == null || ip.isBlank()) {
+            return false;
+        }
+        String trimmed = ip.trim();
+        // Accept only IPv4/IPv6 literal characters (with '.' or ':') so hostnames and integer IPs never trigger DNS/resolution.
+        boolean hasSeparator = trimmed.indexOf(':') >= 0 || trimmed.indexOf('.') >= 0;
+        if (!hasSeparator || !trimmed.matches("^[0-9a-fA-F:.]+$")) {
+            return false;
+        }
+        try {
+            InetAddress.getByName(trimmed);
+            return true;
+        } catch (UnknownHostException ignored) {
+            return false;
+        }
     }
 
     private List<CidrBlock> parseCidrs(String raw) {

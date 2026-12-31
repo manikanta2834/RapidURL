@@ -61,3 +61,38 @@ export interface WebhookResponse {
   thresholdClicks: number;
   triggeredAt: string | null;
 }
+
+export type UserRole = 'USER' | 'ADMIN';
+
+export interface UserProfile {
+  id: string;
+  email: string;
+  displayName: string;
+  role: UserRole;
+}
+
+export interface AuthResponse {
+  accessToken: string;
+  expiresInSeconds: number;
+  user: UserProfile;
+}
+
+export interface PagedLinksResponse {
+  items: ShortenResponse[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+}
+
+export interface SystemMetricsResponse {
+  urlsCreated: number;
+  redirects: number;
+  cacheHits: number;
+  cacheMisses: number;
+  cacheHitRatioPercent: number;
+  rateLimitRejected: number;
+  analyticsPublishFailures: number;
+  postgresStatus: string;
+  redisStatus: string;
+}

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Activity, BarChart3, Check, Copy, ExternalLink, ShieldCheck, Trash2, Zap } from 'lucide-react';
+import { BarChart3, Check, Copy, ExternalLink, Trash2 } from 'lucide-react';
 import type { ShortenResponse } from '../types/api';
 import { copyToClipboard } from '../utils/clipboard';
 
@@ -29,7 +29,6 @@ export function RecentLinksList({ links, onClear }: RecentLinksListProps) {
       <section className="feature-grid" aria-label="Platform highlights">
         <div className="feature-tile">
           <div className="feature-title">
-            <Zap size={15} color="#818cf8" />
             <span>Redis Cache-Aside</span>
           </div>
           <p className="feature-desc">
@@ -38,7 +37,6 @@ export function RecentLinksList({ links, onClear }: RecentLinksListProps) {
         </div>
         <div className="feature-tile">
           <div className="feature-title">
-            <ShieldCheck size={15} color="#34d399" />
             <span>AI Safety &amp; Rate Limits</span>
           </div>
           <p className="feature-desc">
@@ -47,7 +45,6 @@ export function RecentLinksList({ links, onClear }: RecentLinksListProps) {
         </div>
         <div className="feature-tile">
           <div className="feature-title">
-            <Activity size={15} color="#a5b4fc" />
             <span>Async Click Analytics</span>
           </div>
           <p className="feature-desc">

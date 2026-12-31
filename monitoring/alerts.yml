@@ -1,0 +1,56 @@
+groups:
+  - name: rapidurl_sre_alerts
+    rules:
+      - alert: RapidUrlInstanceDown
+        expr: up{job="url-shortener-apps"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "RapidURL instance {{ $labels.instance }} is down"
+          description: "Prometheus failed to scrape {{ $labels.instance }} for more than 1 minute."
+
+      - alert: High5xxErrorRate
+        expr: >
+          sum(rate(http_server_requests_seconds_count{job="url-shortener-apps",status=~"5.."}[2m]))
+          / clamp_min(sum(rate(http_server_requests_seconds_count{job="url-shortener-apps"}[2m])), 1) > 0.01
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "High 5xx error rate (> 1%)"
+          description: "More than 1% of RapidURL HTTP requests returned 5xx over the last 2 minutes."
+
+      - alert: HighRedirectP95Latency
+        expr: >
+          histogram_quantile(0.95, sum(rate(http_server_requests_seconds_bucket{job="url-shortener-apps",uri="/{code}"}[5m])) by (le)) > 0.05
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Redirect p95 latency exceeded 50ms"
+          description: "GET /{code} p95 latency has stayed above 50ms for 5 minutes."
+
+      - alert: LowRedisCacheHitRatio
+        expr: >
+          (
+            sum(rate(url_cache_hit_total[5m]))
+            / clamp_min(sum(rate(url_cache_hit_total[5m])) + sum(rate(url_cache_miss_total[5m])), 1) < 0.70
+          )
+          and
+          (sum(rate(url_cache_hit_total[5m])) + sum(rate(url_cache_miss_total[5m]))) > 0.1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Redis cache hit ratio dropped below 70%"
+          description: "Cache hit ratio has been below 70% over the last 5 minutes."
+
+      - alert: AnalyticsPublishFailures
+        expr: increase(analytics_publish_failure_total[5m]) > 0
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Analytics stream publish failures detected"
+          description: "One or more click events failed to publish to Redis Streams in the last 5 minutes."

@@ -1,11 +1,16 @@
 server:
   port: ${SERVER_PORT:8080}
+  shutdown: graceful
   tomcat:
     max-http-form-post-size: 64KB
     max-swallow-size: 64KB
     max-http-request-header-size: 16KB
 
 spring:
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+  config:
+    import: optional:configtree:/run/secrets/
   application:
     name: distributed-url-shortener
   datasource:
@@ -31,6 +36,7 @@ spring:
     redis:
       host: ${REDIS_HOST:localhost}
       port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
       timeout: 500ms
       lettuce:
         pool:
@@ -65,6 +71,8 @@ app:
     create-window-seconds: ${RATE_LIMIT_CREATE_WINDOW_SECONDS:60}
     redirect-limit: ${RATE_LIMIT_REDIRECT_LIMIT:300}
     redirect-window-seconds: ${RATE_LIMIT_REDIRECT_WINDOW_SECONDS:60}
+    auth-limit: ${RATE_LIMIT_AUTH_LIMIT:10}
+    auth-window-seconds: ${RATE_LIMIT_AUTH_WINDOW_SECONDS:60}
   security:
     trusted-proxy-cidrs: ${TRUSTED_PROXY_CIDRS:127.0.0.1/32,::1/128,172.16.0.0/12,10.0.0.0/8}
   analytics:
@@ -73,5 +81,12 @@ app:
   ai:
     enabled: ${AI_ENABLED:true}
     api-key: ${GEMINI_API_KEY:}
-    model: ${GEMINI_MODEL:gemini-2.5-flash}
+    model: ${GEMINI_MODEL:gemini-3.5-flash-lite}
     timeout-ms: ${AI_TIMEOUT_MS:2500}
+  auth:
+    jwt-secret: ${JWT_SECRET:}
+    access-token-ttl-minutes: ${JWT_ACCESS_TTL_MINUTES:15}
+    refresh-token-ttl-days: ${REFRESH_TOKEN_TTL_DAYS:7}
+    cookie-secure: ${AUTH_COOKIE_SECURE:false}
+  retention:
+    expired-grace-days: ${EXPIRED_URL_GRACE_DAYS:30}

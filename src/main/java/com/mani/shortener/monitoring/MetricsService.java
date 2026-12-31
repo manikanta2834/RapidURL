@@ -55,4 +55,28 @@ public class MetricsService {
     public void recordAnalyticsPublishFailure() {
         analyticsPublishFailureCount.increment();
     }
+
+    public long getCreateCount() {
+        return Math.round(createCount.count());
+    }
+
+    public long getRedirectCount() {
+        return Math.round(redirectCount.count());
+    }
+
+    public long getCacheHitCount() {
+        return Math.round(cacheHitCount.count());
+    }
+
+    public long getCacheMissCount() {
+        return Math.round(cacheMissCount.count());
+    }
+
+    public long getRateLimitRejectedCount() {
+        return Math.round(rateLimitRejectedCount.count());
+    }
+
+    public long getAnalyticsPublishFailureCount() {
+        return Math.round(analyticsPublishFailureCount.count());
+    }
 }

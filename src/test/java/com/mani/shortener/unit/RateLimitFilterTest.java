@@ -49,4 +49,36 @@ class RateLimitFilterTest {
         assertThat(res.getHeader("X-RateLimit-Remaining")).isEqualTo("0");
         assertThat(res.getContentAsString()).contains("Rate limit exceeded");
     }
+
+    @Test
+    void shouldEnforceStricterAuthRateLimitOnLoginEndpoint() throws Exception {
+        RateLimiter limiter = mock(RateLimiter.class);
+        when(limiter.tryAcquire("rl:auth:203.0.113.5", 10, 60))
+                .thenReturn(new RateLimitResult(false, 0, 42));
+
+        ObjectMapper mapper = new ObjectMapper().registerModule(new JavaTimeModule());
+        RateLimitFilter filter = new RateLimitFilter(
+                limiter,
+                new ClientIpResolver("127.0.0.1/32"),
+                mapper,
+                new MetricsService(new SimpleMeterRegistry()),
+                30, 60, 300, 60, 10, 60
+        );
+
+        MockHttpServletRequest req = new MockHttpServletRequest("POST", "/api/v1/auth/login");
+        req.setRemoteAddr("203.0.113.5");
+        MockHttpServletResponse res = new MockHttpServletResponse();
+
+        filter.doFilter(req, res, new MockFilterChain());
+
+        assertThat(res.getStatus()).isEqualTo(429);
+        assertThat(res.getHeader("X-RateLimit-Limit")).isEqualTo("10");
+        assertThat(res.getHeader(HttpHeaders.RETRY_AFTER)).isEqualTo("42");
+
+        MockHttpServletRequest logoutReq = new MockHttpServletRequest("POST", "/api/v1/auth/logout");
+        logoutReq.setRemoteAddr("203.0.113.5");
+        MockHttpServletResponse logoutRes = new MockHttpServletResponse();
+        filter.doFilter(logoutReq, logoutRes, new MockFilterChain());
+        assertThat(logoutRes.getStatus()).isEqualTo(429);
+    }
 }

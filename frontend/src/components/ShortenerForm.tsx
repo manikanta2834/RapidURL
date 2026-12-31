@@ -73,8 +73,8 @@ export function ShortenerForm({ onSuccess }: ShortenerFormProps) {
       if (res.suggestions.length > 0 && !customAlias) {
         setCustomAlias(res.suggestions[0]);
       }
-    } catch {
-      setError('Unable to generate alias suggestions right now.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to generate alias suggestions right now.');
     } finally {
       setSuggesting(false);
     }

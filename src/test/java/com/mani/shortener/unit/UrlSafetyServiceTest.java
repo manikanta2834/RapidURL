@@ -33,6 +33,10 @@ class UrlSafetyServiceTest {
             "http://127.0.0.1:8080/admin",
             "http://169.254.169.254/latest/meta-data",
             "http://192.168.1.1/router",
+            "http://100.64.0.1/internal",
+            "http://0.0.0.0:8080/",
+            "http://[fc00::1]/",
+            "http://[::ffff:127.0.0.1]/",
             "http://localhost:3000",
             "https://xn--pple-43d.com/login"
     })

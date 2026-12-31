@@ -17,6 +17,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Range;
 import org.springframework.data.redis.connection.stream.Consumer;
@@ -30,7 +31,6 @@ import org.springframework.data.redis.connection.stream.StreamReadOptions;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
-import org.springframework.web.client.RestClient;
 
 /**
  * Redis Streams consumer group worker with batch processing, retry/backoff,
@@ -51,6 +51,7 @@ public class StreamConsumerService {
     private final long pollBlockMs;
     private final long pendingIdleMs;
     private final int maxRetries;
+    private final WebhookDeliveryService webhookDeliveryService;
 
     private final AtomicBoolean running = new AtomicBoolean(true);
     private final AtomicLong pendingLagGauge = new AtomicLong(0);
@@ -62,13 +63,41 @@ public class StreamConsumerService {
             StringRedisTemplate redisTemplate,
             ClickEventRepository repository,
             MeterRegistry meterRegistry,
+            String streamKey,
+            String consumerGroup,
+            String dlqStreamKey,
+            int batchSize,
+            long pollBlockMs,
+            long pendingIdleMs,
+            int maxRetries) {
+        this(
+                redisTemplate,
+                repository,
+                meterRegistry,
+                streamKey,
+                consumerGroup,
+                dlqStreamKey,
+                batchSize,
+                pollBlockMs,
+                pendingIdleMs,
+                maxRetries,
+                ""
+        );
+    }
+
+    @Autowired
+    public StreamConsumerService(
+            StringRedisTemplate redisTemplate,
+            ClickEventRepository repository,
+            MeterRegistry meterRegistry,
             @Value("${worker.stream-key:stream:clicks}") String streamKey,
             @Value("${worker.consumer-group:analytics-group}") String consumerGroup,
             @Value("${worker.dlq-stream-key:stream:clicks:dlq}") String dlqStreamKey,
             @Value("${worker.batch-size:100}") int batchSize,
             @Value("${worker.poll-block-ms:2000}") long pollBlockMs,
             @Value("${worker.pending-idle-ms:30000}") long pendingIdleMs,
-            @Value("${worker.max-retries:3}") int maxRetries) {
+            @Value("${worker.max-retries:3}") int maxRetries,
+            @Value("${worker.webhook-signing-secret:}") String webhookSigningSecret) {
         this.redisTemplate = redisTemplate;
         this.repository = repository;
         this.streamKey = streamKey;
@@ -79,6 +108,7 @@ public class StreamConsumerService {
         this.pollBlockMs = pollBlockMs;
         this.pendingIdleMs = pendingIdleMs;
         this.maxRetries = maxRetries;
+        this.webhookDeliveryService = new WebhookDeliveryService(webhookSigningSecret);
 
         this.processedCounter = meterRegistry.counter("analytics.worker.processed");
         this.failureCounter = meterRegistry.counter("analytics.worker.failure");
@@ -205,24 +235,14 @@ public class StreamConsumerService {
             if (triggered.isEmpty()) {
                 return;
             }
-            var factory = new org.springframework.http.client.SimpleClientHttpRequestFactory();
-            factory.setConnectTimeout(Duration.ofSeconds(2));
-            factory.setReadTimeout(Duration.ofSeconds(2));
-            RestClient client = RestClient.builder().requestFactory(factory).build();
-
             for (TriggeredWebhook wh : triggered) {
                 try {
-                    client.post()
-                            .uri(wh.webhookUrl())
-                            .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
-                            .body(Map.of(
-                                    "shortCode", wh.shortCode(),
-                                    "totalClicks", wh.totalClicks(),
-                                    "thresholdClicks", wh.thresholdClicks(),
-                                    "triggeredAt", Instant.now().toString()
-                            ))
-                            .retrieve()
-                            .toBodilessEntity();
+                    webhookDeliveryService.deliver(
+                            wh.webhookUrl(),
+                            wh.shortCode(),
+                            wh.totalClicks(),
+                            wh.thresholdClicks()
+                    );
                     log.info("Dispatched spike webhook for shortCode={} totalClicks={}", wh.shortCode(), wh.totalClicks());
                 } catch (Exception ex) {
                     log.warn("Failed to deliver spike webhook for shortCode={}: {}", wh.shortCode(), ex.getMessage());

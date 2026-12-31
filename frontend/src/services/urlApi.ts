@@ -3,10 +3,13 @@ import type {
   AnalyticsInsightResponse,
   AnalyticsResponse,
   ApiErrorResponse,
+  PagedLinksResponse,
   ShortenRequest,
   ShortenResponse,
+  SystemMetricsResponse,
   WebhookResponse,
 } from '../types/api';
+import { authorizedFetch } from './authApi';
 
 export class RateLimitError extends Error {
   readonly retryAfterSeconds: number;
@@ -19,7 +22,7 @@ export class RateLimitError extends Error {
 }
 
 export async function shortenUrl(request: ShortenRequest): Promise<ShortenResponse> {
-  const response = await fetch('/api/v1/urls', {
+  const response = await authorizedFetch('/api/v1/urls', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(request),
@@ -47,8 +50,24 @@ export async function shortenUrl(request: ShortenRequest): Promise<ShortenRespon
   return (await response.json()) as ShortenResponse;
 }
 
+export async function getMyLinks(page = 0, size = 20): Promise<PagedLinksResponse> {
+  const response = await authorizedFetch(`/api/v1/urls/me?page=${page}&size=${size}`);
+  if (!response.ok) {
+    throw new Error(`Failed to load your links (${response.status})`);
+  }
+  return (await response.json()) as PagedLinksResponse;
+}
+
+export async function getSystemMetrics(): Promise<SystemMetricsResponse> {
+  const response = await authorizedFetch('/api/v1/admin/system-metrics');
+  if (!response.ok) {
+    throw new Error(`Failed to load system metrics (${response.status})`);
+  }
+  return (await response.json()) as SystemMetricsResponse;
+}
+
 export async function getAnalytics(code: string): Promise<AnalyticsResponse> {
-  const response = await fetch(`/api/v1/analytics/${encodeURIComponent(code)}`);
+  const response = await authorizedFetch(`/api/v1/analytics/${encodeURIComponent(code)}`);
   if (!response.ok) {
     let message = `Failed to load analytics (${response.status})`;
     try {
@@ -65,7 +84,7 @@ export async function getAnalytics(code: string): Promise<AnalyticsResponse> {
 }
 
 export async function deleteShortUrl(code: string): Promise<void> {
-  const response = await fetch(`/api/v1/urls/${encodeURIComponent(code)}`, {
+  const response = await authorizedFetch(`/api/v1/urls/${encodeURIComponent(code)}`, {
     method: 'DELETE',
   });
   if (!response.ok && response.status !== 204) {
@@ -74,11 +93,14 @@ export async function deleteShortUrl(code: string): Promise<void> {
 }
 
 export async function suggestAliases(longUrl: string): Promise<AliasSuggestionResponse> {
-  const response = await fetch('/api/v1/ai/suggest-alias', {
+  const response = await authorizedFetch('/api/v1/ai/suggest-alias', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ longUrl }),
   });
+  if (response.status === 401) {
+    throw new Error('Please sign in to use AI alias suggestions.');
+  }
   if (!response.ok) {
     throw new Error(`Failed to suggest aliases (${response.status})`);
   }
@@ -86,7 +108,7 @@ export async function suggestAliases(longUrl: string): Promise<AliasSuggestionRe
 }
 
 export async function getAnalyticsInsights(code: string): Promise<AnalyticsInsightResponse> {
-  const response = await fetch(`/api/v1/analytics/${encodeURIComponent(code)}/insights`);
+  const response = await authorizedFetch(`/api/v1/analytics/${encodeURIComponent(code)}/insights`);
   if (!response.ok) {
     throw new Error(`Failed to load insights (${response.status})`);
   }
@@ -98,7 +120,7 @@ export async function saveWebhook(
   webhookUrl: string,
   thresholdClicks: number
 ): Promise<WebhookResponse> {
-  const response = await fetch(`/api/v1/urls/${encodeURIComponent(code)}/webhook`, {
+  const response = await authorizedFetch(`/api/v1/urls/${encodeURIComponent(code)}/webhook`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ webhookUrl, thresholdClicks }),
