@@ -2,7 +2,6 @@ import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 're
 import { BrowserRouter, Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { BarChart3, Link2, Sparkles } from 'lucide-react';
 import { RecentLinksList } from './components/RecentLinksList';
-import { ShortResultCard } from './components/ShortResultCard';
 import { ShortenerForm } from './components/ShortenerForm';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { useRecentLinks } from './hooks/useRecentLinks';
@@ -11,6 +10,9 @@ import type { ShortenResponse } from './types/api';
 
 const AnalyticsDashboard = lazy(() => import('./pages/AnalyticsDashboard'));
 const AuthPage = lazy(() => import('./pages/AuthPage'));
+const ShortResultCard = lazy(() =>
+  import('./components/ShortResultCard').then((m) => ({ default: m.ShortResultCard }))
+);
 
 function RequireAuth({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth();
@@ -79,7 +81,11 @@ export function HomePage({ links, onAddLink, onClearLinks }: HomePageProps) {
   return (
     <div className="stack">
       <ShortenerForm onSuccess={handleCreated} />
-      {latest && <ShortResultCard result={latest} />}
+      {latest && (
+        <Suspense fallback={null}>
+          <ShortResultCard result={latest} />
+        </Suspense>
+      )}
       <RecentLinksList links={mergedLinks} onClear={onClearLinks} />
     </div>
   );

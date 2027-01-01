@@ -9,8 +9,12 @@ const assetsDir = join(distDir, 'assets');
 let totalGzipBytes = gzipSync(readFileSync(join(distDir, 'index.html'))).length;
 
 for (const file of readdirSync(assetsDir)) {
-  if (file.startsWith('AnalyticsDashboard-') || file.startsWith('AuthPage-')) {
-    continue; // Lazy-loaded route chunks excluded from initial load budget
+  if (
+    file.startsWith('AnalyticsDashboard-') ||
+    file.startsWith('AuthPage-') ||
+    file.startsWith('ShortResultCard-')
+  ) {
+    continue; // Lazy-loaded chunks excluded from initial load budget
   }
   if (file.endsWith('.js') || file.endsWith('.css')) {
     totalGzipBytes += gzipSync(readFileSync(join(assetsDir, file))).length;
