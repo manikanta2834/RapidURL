@@ -61,7 +61,7 @@ describe('Frontend Authentication & Protected Routes', () => {
     fireEvent.change(screen.getByLabelText('Password'), {
       target: { value: 'StrongPass123!' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Sign In' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
 
     await waitFor(
       () => {
@@ -73,7 +73,7 @@ describe('Frontend Authentication & Protected Routes', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Logout/i }));
     await waitFor(() => {
-      expect(screen.getByText('Sign in')).toBeInTheDocument();
+      expect(screen.getByText('Sign in to RapidURL')).toBeInTheDocument();
     });
   });
 
@@ -165,5 +165,105 @@ describe('Frontend Authentication & Protected Routes', () => {
     expect(screen.getByText('95%')).toBeInTheDocument();
     expect(screen.getByText('PostgreSQL: UP')).toBeInTheDocument();
     expect(screen.getByText('Redis: UP')).toBeInTheDocument();
+  });
+
+  it('validates login fields on blur, toggles password visibility, and warns on Caps Lock', async () => {
+    window.history.pushState({}, '', '/login');
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Sign in to RapidURL')).toBeInTheDocument();
+    });
+
+    // Signed-out header shows Shortener and Create account, without Distributed Edge UI
+    expect(screen.getByRole('link', { name: 'Shortener' })).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: 'Create account' }).length).toBeGreaterThanOrEqual(1);
+    expect(screen.queryByText('Distributed Edge UI')).not.toBeInTheDocument();
+
+    const emailInput = screen.getByLabelText('Email');
+    fireEvent.change(emailInput, { target: { value: 'not-an-email' } });
+    fireEvent.blur(emailInput);
+    expect(screen.getByText('Enter a valid email address.')).toBeInTheDocument();
+
+    const passwordInput = screen.getByLabelText('Password') as HTMLInputElement;
+    expect(passwordInput.type).toBe('password');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show password' }));
+    expect(passwordInput.type).toBe('text');
+
+    fireEvent.keyDown(passwordInput, {
+      key: 'A',
+      modifierCapsLock: true,
+    });
+    expect(screen.getByText('Caps Lock is on')).toBeInTheDocument();
+  });
+
+  it('validates registration rules client-side and submits valid new accounts', async () => {
+    window.history.pushState({}, '', '/register');
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url === '/api/v1/auth/register') {
+        return new Response(
+          JSON.stringify({
+            accessToken: 'jwt-new',
+            expiresInSeconds: 900,
+            user: {
+              id: 'u-2',
+              email: 'newuser@example.com',
+              displayName: 'Manikanta',
+              role: 'USER',
+            },
+          }),
+          { status: 201, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      if (url === '/api/v1/urls/me') {
+        return new Response(JSON.stringify([]), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return new Response(null, { status: 404 });
+    });
+
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Create your account')).toBeInTheDocument();
+    });
+
+    const nameInput = screen.getByLabelText('Display name');
+    fireEvent.change(nameInput, { target: { value: 'A' } });
+    fireEvent.blur(nameInput);
+    expect(screen.getByText('Display name must be at least 2 characters.')).toBeInTheDocument();
+
+    const passwordInput = screen.getByLabelText('Password');
+    fireEvent.change(passwordInput, { target: { value: 'lowercaseonly' } });
+    fireEvent.blur(passwordInput);
+    expect(
+      screen.getByText(
+        'Include at least one uppercase letter, one lowercase letter, and one digit or symbol.'
+      )
+    ).toBeInTheDocument();
+
+    // Fix all fields and submit
+    fireEvent.change(nameInput, { target: { value: 'Manikanta' } });
+    fireEvent.change(screen.getByLabelText('Email'), {
+      target: { value: 'newuser@example.com' },
+    });
+    fireEvent.change(passwordInput, { target: { value: 'StrongPass123!' } });
+
+    const rules = screen.getByLabelText('Password requirements').querySelectorAll('li');
+    expect(rules).toHaveLength(3);
+    rules.forEach((rule) => expect(rule).toHaveClass('password-rule-met'));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
+
+    await waitFor(() => {
+      expect(fetchSpy).toHaveBeenCalledWith(
+        '/api/v1/auth/register',
+        expect.objectContaining({ method: 'POST' })
+      );
+    });
   });
 });

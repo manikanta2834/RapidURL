@@ -12,7 +12,8 @@ for (const file of readdirSync(assetsDir)) {
   if (
     file.startsWith('AnalyticsDashboard-') ||
     file.startsWith('AuthPage-') ||
-    file.startsWith('ShortResultCard-')
+    file.startsWith('ShortResultCard-') ||
+    file.startsWith('CompressionScene-')
   ) {
     continue; // Lazy-loaded chunks excluded from initial load budget
   }

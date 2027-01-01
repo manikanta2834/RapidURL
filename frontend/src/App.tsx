@@ -1,8 +1,8 @@
 import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { BrowserRouter, Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import { BarChart3, Link2, Sparkles } from 'lucide-react';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { RecentLinksList } from './components/RecentLinksList';
 import { ShortenerForm } from './components/ShortenerForm';
+import { Navbar } from './components/ui/Navbar';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { useRecentLinks } from './hooks/useRecentLinks';
 import { getMyLinks } from './services/urlApi';
@@ -91,55 +91,6 @@ export function HomePage({ links, onAddLink, onClearLinks }: HomePageProps) {
   );
 }
 
-function HeaderBar() {
-  const { user, logout } = useAuth();
-
-  return (
-    <header className="header">
-      <Link to="/" className="brand">
-        <span className="brand-mark" aria-hidden="true">
-          <Link2 size={18} color="#a5b4fc" />
-        </span>
-        <span>RapidURL</span>
-      </Link>
-      <div className="header-actions">
-        <nav className="nav-pills" aria-label="Primary navigation">
-          <NavLink
-            to="/"
-            end
-            className={({ isActive }) => `nav-link ${isActive ? 'nav-link-active' : ''}`}
-          >
-            <Sparkles size={14} />
-            <span>Shortener</span>
-          </NavLink>
-          <NavLink
-            to="/dashboard"
-            className={({ isActive }) => `nav-link ${isActive ? 'nav-link-active' : ''}`}
-          >
-            <BarChart3 size={14} />
-            <span>Analytics</span>
-          </NavLink>
-        </nav>
-        {user ? (
-          <>
-            <span className="badge badge-accent" title={user.email}>
-              {user.displayName}
-            </span>
-            <button type="button" className="btn-ghost" onClick={() => void logout()}>
-              Logout
-            </button>
-          </>
-        ) : (
-          <Link to="/login" className="btn-secondary" style={{ padding: '0.38rem 0.75rem', fontSize: '0.84rem' }}>
-            Sign in
-          </Link>
-        )}
-        <span className="badge">Distributed Edge UI</span>
-      </div>
-    </header>
-  );
-}
-
 export function App() {
   const { links, addLink, clearLinks, removeLink } = useRecentLinks();
 
@@ -147,7 +98,7 @@ export function App() {
     <AuthProvider>
       <BrowserRouter>
         <div className="container">
-          <HeaderBar />
+          <Navbar />
           <Suspense
             fallback={
               <div className="card stack" aria-busy="true">

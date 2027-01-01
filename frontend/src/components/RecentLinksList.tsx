@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BarChart3, Check, Copy, ExternalLink, Trash2 } from 'lucide-react';
 import type { ShortenResponse } from '../types/api';
@@ -12,6 +12,15 @@ interface RecentLinksListProps {
 export function RecentLinksList({ links, onClear }: RecentLinksListProps) {
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const [filter, setFilter] = useState('');
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
 
   const filteredLinks = useMemo(() => {
     const q = filter.trim().toLowerCase();
@@ -59,7 +68,10 @@ export function RecentLinksList({ links, onClear }: RecentLinksListProps) {
     const ok = await copyToClipboard(item.shortUrl);
     if (ok) {
       setCopiedCode(item.code);
-      window.setTimeout(() => setCopiedCode(null), 1500);
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = window.setTimeout(() => setCopiedCode(null), 1500);
     }
   }
 

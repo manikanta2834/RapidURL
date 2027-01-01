@@ -1,9 +1,10 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { BarChart3, Check, Copy, Download, ExternalLink } from 'lucide-react';
+import { BarChart3, Copy, Download, ExternalLink } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import type { ShortenResponse } from '../types/api';
 import { copyToClipboard } from '../utils/clipboard';
+import { Button } from './ui/Button';
 
 interface ShortResultCardProps {
   result: ShortenResponse;
@@ -12,12 +13,24 @@ interface ShortResultCardProps {
 export function ShortResultCard({ result }: ShortResultCardProps) {
   const [copied, setCopied] = useState(false);
   const qrContainerRef = useRef<HTMLDivElement>(null);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
 
   async function handleCopy() {
     const ok = await copyToClipboard(result.shortUrl);
     if (ok) {
       setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = window.setTimeout(() => setCopied(false), 2000);
     }
   }
 
@@ -51,6 +64,7 @@ export function ShortResultCard({ result }: ShortResultCardProps) {
       }
       URL.revokeObjectURL(url);
     };
+    img.onerror = () => URL.revokeObjectURL(url);
     img.src = url;
   }
 
@@ -82,22 +96,28 @@ export function ShortResultCard({ result }: ShortResultCardProps) {
           {result.originalUrl}
         </p>
         <div className="result-actions">
-          <button type="button" className="btn-primary" style={{ padding: '0.52rem 0.95rem' }} onClick={handleCopy}>
-            {copied ? <Check size={15} /> : <Copy size={15} />}
+          <Button
+            type="button"
+            variant="primary"
+            state={copied ? 'success' : 'idle'}
+            style={{ padding: '0.52rem 0.95rem' }}
+            onClick={handleCopy}
+          >
+            {!copied && <Copy size={15} aria-hidden="true" />}
             <span>{copied ? 'Copied!' : 'Copy link'}</span>
-          </button>
+          </Button>
           <Link to={`/dashboard/${result.code}`} className="btn-secondary">
-            <BarChart3 size={15} />
-            <span>View Analytics</span>
+            <BarChart3 size={15} aria-hidden="true" />
+            <span>View analytics</span>
           </Link>
-          <button type="button" className="btn-secondary" onClick={downloadSvg}>
-            <Download size={14} />
+          <Button type="button" variant="secondary" onClick={downloadSvg}>
+            <Download size={14} aria-hidden="true" />
             <span>SVG</span>
-          </button>
-          <button type="button" className="btn-secondary" onClick={downloadPng}>
-            <Download size={14} />
+          </Button>
+          <Button type="button" variant="secondary" onClick={downloadPng}>
+            <Download size={14} aria-hidden="true" />
             <span>PNG</span>
-          </button>
+          </Button>
         </div>
         <div className="meta-text">
           {result.expiresAt
@@ -108,7 +128,7 @@ export function ShortResultCard({ result }: ShortResultCardProps) {
 
       <div className="qr-panel">
         <div ref={qrContainerRef} className="qr-box" aria-label="QR Code">
-          <QRCodeSVG value={result.shortUrl} size={112} bgColor="#ffffff" fgColor="#070b16" />
+          <QRCodeSVG value={result.shortUrl} size={112} bgColor="#ffffff" fgColor="#0B1020" />
         </div>
         <span className="qr-caption">Scan to open</span>
       </div>

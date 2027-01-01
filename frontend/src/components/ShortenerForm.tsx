@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { CheckCircle2, ClipboardPaste, Loader2, Sparkles, Wand2, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { CheckCircle2, ClipboardPaste, Sparkles, Wand2, X } from 'lucide-react';
 import { RateLimitError, shortenUrl, suggestAliases } from '../services/urlApi';
 import type { ShortenResponse } from '../types/api';
 import { validateHttpUrl } from '../utils/urlValidation';
+import { Button } from './ui/Button';
 
 interface ShortenerFormProps {
   onSuccess: (result: ShortenResponse) => void;
@@ -25,6 +26,7 @@ export function ShortenerForm({ onSuccess }: ShortenerFormProps) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [cooldownSeconds, setCooldownSeconds] = useState(0);
+  const submittingRef = useRef(false);
 
   const isUrlValid = useMemo(() => {
     return longUrl.trim().length > 0 && validateHttpUrl(longUrl) === null;
@@ -82,7 +84,7 @@ export function ShortenerForm({ onSuccess }: ShortenerFormProps) {
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    if (cooldownSeconds > 0 || loading) return;
+    if (submittingRef.current || cooldownSeconds > 0 || loading) return;
 
     const validationError = validateHttpUrl(longUrl);
     if (validationError) {
@@ -90,6 +92,7 @@ export function ShortenerForm({ onSuccess }: ShortenerFormProps) {
       return;
     }
 
+    submittingRef.current = true;
     setError(null);
     setLoading(true);
     try {
@@ -114,6 +117,7 @@ export function ShortenerForm({ onSuccess }: ShortenerFormProps) {
         setError('Unable to shorten URL right now.');
       }
     } finally {
+      submittingRef.current = false;
       setLoading(false);
     }
   }
@@ -122,13 +126,9 @@ export function ShortenerForm({ onSuccess }: ShortenerFormProps) {
 
   return (
     <form onSubmit={handleSubmit} className="card" noValidate>
-      <div className="hero-eyebrow">
-        <Sparkles size={13} />
-        <span>Edge-Cached URL Engine</span>
-      </div>
-      <h1 className="hero-title">Shorten links at edge speed</h1>
+      <h1 className="hero-title">Shorten a link</h1>
       <p className="hero-subtitle">
-        Powered by distributed Base62 IDs, Redis cache-aside, Gemini AI safety, and async click analytics.
+        Long links in, clean links out — with Base62 IDs, Redis edge caching, and async click analytics.
       </p>
 
       <div className="form-row">
@@ -142,6 +142,11 @@ export function ShortenerForm({ onSuccess }: ShortenerFormProps) {
             onChange={(e) => {
               setLongUrl(e.target.value);
               if (cooldownSeconds === 0 && error) setError(null);
+            }}
+            onBlur={() => {
+              if (cooldownSeconds === 0 && longUrl.trim().length > 0) {
+                setError(validateHttpUrl(longUrl));
+              }
             }}
             disabled={loading}
           />
@@ -172,21 +177,23 @@ export function ShortenerForm({ onSuccess }: ShortenerFormProps) {
           </div>
         </div>
 
-        <button type="submit" className="btn-primary" disabled={isDisabled}>
+        <Button
+          type="submit"
+          variant="primary"
+          state={loading ? 'loading' : 'idle'}
+          disabled={isDisabled}
+        >
           {loading ? (
-            <>
-              <Loader2 size={16} className="spin" />
-              <span>Shortening...</span>
-            </>
+            'Shortening...'
           ) : cooldownSeconds > 0 ? (
-            <span>Wait {cooldownSeconds}s</span>
+            `Wait ${cooldownSeconds}s`
           ) : (
             <>
-              <Sparkles size={16} />
+              <Sparkles size={16} aria-hidden="true" />
               <span>Shorten</span>
             </>
           )}
-        </button>
+        </Button>
       </div>
 
       <div className="form-meta-bar">
@@ -225,21 +232,22 @@ export function ShortenerForm({ onSuccess }: ShortenerFormProps) {
             type="text"
             className="input alias-input mono"
             placeholder="Optional custom alias (e.g. gh-rapidurl)"
-            aria-label="Custom Alias"
+            aria-label="Custom alias"
             value={customAlias}
             onChange={(e) => setCustomAlias(e.target.value)}
             disabled={loading}
           />
         </div>
-        <button
+        <Button
           type="button"
-          className="btn-secondary"
+          variant="secondary"
+          state={suggesting ? 'loading' : 'idle'}
           onClick={() => void handleSuggestAlias()}
           disabled={loading || suggesting}
         >
-          <Wand2 size={14} className={suggesting ? 'spin' : ''} />
-          <span>{suggesting ? 'Suggesting...' : 'Suggest Alias'}</span>
-        </button>
+          {!suggesting && <Wand2 size={14} aria-hidden="true" />}
+          <span>{suggesting ? 'Suggesting...' : 'Suggest alias'}</span>
+        </Button>
         {category && <span className="badge badge-accent">{category}</span>}
       </div>
 
