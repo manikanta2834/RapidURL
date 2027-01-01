@@ -2,6 +2,9 @@
   "name": "rapidurl",
   "main": "worker.ts",
   "compatibility_date": "2026-12-17",
+  "vars": {
+    "BACKEND_ORIGIN": "https://rapidurl.onrender.com"
+  },
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",

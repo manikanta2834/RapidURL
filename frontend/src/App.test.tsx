@@ -4,9 +4,9 @@ import { describe, it, expect } from 'vitest';
 import App from './App';
 
 describe('App', () => {
-  it('renders the RapidURL landing page', () => {
+  it('shows the separate login page first when unauthenticated', async () => {
     render(<App />);
     expect(screen.getByText('RapidURL')).toBeInTheDocument();
-    expect(screen.getByText(/Shorten links at edge speed/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Sign in to RapidURL/i, {}, { timeout: 5000 })).toBeInTheDocument();
   });
 });

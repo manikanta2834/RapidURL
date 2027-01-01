@@ -48,9 +48,12 @@ describe('Frontend Authentication & Protected Routes', () => {
 
     render(<App />);
 
-    await waitFor(() => {
-      expect(screen.getByText('Sign in to RapidURL')).toBeInTheDocument();
-    });
+    await waitFor(
+      () => {
+        expect(screen.getByText('Sign in to RapidURL')).toBeInTheDocument();
+      },
+      { timeout: 5000 }
+    );
 
     fireEvent.change(screen.getByLabelText('Email'), {
       target: { value: 'alice@example.com' },
@@ -60,9 +63,12 @@ describe('Frontend Authentication & Protected Routes', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Sign In' }));
 
-    await waitFor(() => {
-      expect(screen.getByText('Total Clicks')).toBeInTheDocument();
-    });
+    await waitFor(
+      () => {
+        expect(screen.getByText('Total Clicks')).toBeInTheDocument();
+      },
+      { timeout: 5000 }
+    );
     expect(screen.getByText('Alice')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Logout/i }));

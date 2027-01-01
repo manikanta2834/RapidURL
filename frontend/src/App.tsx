@@ -39,7 +39,7 @@ interface HomePageProps {
   onClearLinks: () => void;
 }
 
-function HomePage({ links, onAddLink, onClearLinks }: HomePageProps) {
+export function HomePage({ links, onAddLink, onClearLinks }: HomePageProps) {
   const { user } = useAuth();
   const [latest, setLatest] = useState<ShortenResponse | null>(null);
   const [serverLinks, setServerLinks] = useState<ShortenResponse[]>([]);
@@ -154,7 +154,9 @@ export function App() {
               <Route
                 path="/"
                 element={
-                  <HomePage links={links} onAddLink={addLink} onClearLinks={clearLinks} />
+                  <RequireAuth>
+                    <HomePage links={links} onAddLink={addLink} onClearLinks={clearLinks} />
+                  </RequireAuth>
                 }
               />
               <Route path="/login" element={<AuthPage mode="login" />} />

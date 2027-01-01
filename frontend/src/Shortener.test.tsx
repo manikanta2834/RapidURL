@@ -1,7 +1,18 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import App from './App';
+import { HomePage } from './App';
+import { useRecentLinks } from './hooks/useRecentLinks';
+
+function TestShortenerShell() {
+  const { links, addLink, clearLinks } = useRecentLinks();
+  return (
+    <MemoryRouter>
+      <HomePage links={links} onAddLink={addLink} onClearLinks={clearLinks} />
+    </MemoryRouter>
+  );
+}
 
 describe('Shortener UI', () => {
   beforeEach(() => {
@@ -15,7 +26,7 @@ describe('Shortener UI', () => {
 
   it('rejects non-http URLs client-side without calling fetch', () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch');
-    render(<App />);
+    render(<TestShortenerShell />);
 
     fireEvent.change(screen.getByLabelText('Long URL'), {
       target: { value: 'ftp://example.com/file' },
@@ -40,7 +51,7 @@ describe('Shortener UI', () => {
       )
     );
 
-    render(<App />);
+    render(<TestShortenerShell />);
     fireEvent.change(screen.getByLabelText('Long URL'), {
       target: { value: 'https://github.com/manikanta2834' },
     });
@@ -61,7 +72,7 @@ describe('Shortener UI', () => {
       })
     );
 
-    render(<App />);
+    render(<TestShortenerShell />);
     fireEvent.change(screen.getByLabelText('Long URL'), {
       target: { value: 'https://example.com/test' },
     });
@@ -82,7 +93,7 @@ describe('Shortener UI', () => {
       })
     );
 
-    render(<App />);
+    render(<TestShortenerShell />);
     fireEvent.change(screen.getByLabelText('Long URL'), {
       target: { value: 'https://example.com/countdown' },
     });
@@ -113,7 +124,7 @@ describe('Shortener UI', () => {
       )
     );
 
-    render(<App />);
+    render(<TestShortenerShell />);
     fireEvent.change(screen.getByLabelText('Long URL'), {
       target: { value: 'https://github.com/manikanta2834/RapidURL' },
     });

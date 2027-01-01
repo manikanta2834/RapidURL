@@ -115,7 +115,7 @@ export default function AuthPage({ mode }: AuthPageProps) {
             id="auth-password"
             type="password"
             className="input"
-            placeholder={isRegister ? 'At least 8 characters' : 'Enter your password'}
+            placeholder={isRegister ? '8+ chars (A-Z, a-z, 0-9/symbol)' : 'Enter your password'}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             disabled={loading}
