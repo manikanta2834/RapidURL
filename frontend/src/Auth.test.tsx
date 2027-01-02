@@ -181,6 +181,10 @@ describe('Frontend Authentication & Protected Routes', () => {
     expect(screen.queryByText('Distributed Edge UI')).not.toBeInTheDocument();
 
     const emailInput = screen.getByLabelText('Email');
+    // Untouched blur should not show an error
+    fireEvent.blur(emailInput);
+    expect(screen.queryByText('Enter your email address.')).not.toBeInTheDocument();
+
     fireEvent.change(emailInput, { target: { value: 'not-an-email' } });
     fireEvent.blur(emailInput);
     expect(screen.getByText('Enter a valid email address.')).toBeInTheDocument();

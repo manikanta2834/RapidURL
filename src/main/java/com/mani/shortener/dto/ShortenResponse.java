@@ -12,7 +12,8 @@ public record ShortenResponse(
         Instant createdAt,
         Instant expiresAt,
         boolean customAlias,
-        String category
+        String category,
+        long totalClicks
 ) {
     public ShortenResponse(
             String code,
@@ -20,6 +21,17 @@ public record ShortenResponse(
             String originalUrl,
             Instant createdAt,
             Instant expiresAt) {
-        this(code, shortUrl, originalUrl, createdAt, expiresAt, false, null);
+        this(code, shortUrl, originalUrl, createdAt, expiresAt, false, null, 0L);
+    }
+
+    public ShortenResponse(
+            String code,
+            String shortUrl,
+            String originalUrl,
+            Instant createdAt,
+            Instant expiresAt,
+            boolean customAlias,
+            String category) {
+        this(code, shortUrl, originalUrl, createdAt, expiresAt, customAlias, category, 0L);
     }
 }

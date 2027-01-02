@@ -12,5 +12,17 @@ public record ClickEvent(
         Instant timestamp,
         String ipHash,
         String userAgent,
-        String referrer
-) {}
+        String referrer,
+        String source,
+        String country
+) {
+    public ClickEvent(
+            UUID eventId,
+            String shortCode,
+            Instant timestamp,
+            String ipHash,
+            String userAgent,
+            String referrer) {
+        this(eventId, shortCode, timestamp, ipHash, userAgent, referrer, "direct", null);
+    }
+}

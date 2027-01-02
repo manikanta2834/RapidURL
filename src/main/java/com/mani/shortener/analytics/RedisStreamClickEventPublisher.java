@@ -60,7 +60,9 @@ public class RedisStreamClickEventPublisher implements ClickEventPublisher {
                     "timestamp", event.timestamp().toString(),
                     "ipHash", event.ipHash(),
                     "userAgent", truncate(event.userAgent(), 512),
-                    "referrer", truncate(event.referrer(), 2048)
+                    "referrer", truncate(event.referrer(), 2048),
+                    "source", "qr".equalsIgnoreCase(event.source()) ? "qr" : "direct",
+                    "country", truncate(event.country(), 64)
             );
             MapRecord<String, String, String> record = MapRecord.create(streamKey, fields);
             redisTemplate.opsForStream().add(

@@ -40,6 +40,10 @@ export default function AuthPage({ mode }: AuthPageProps) {
   const [nameError, setNameError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
 
+  const [emailDirty, setEmailDirty] = useState(false);
+  const [passwordDirty, setPasswordDirty] = useState(false);
+  const [nameDirty, setNameDirty] = useState(false);
+
   const [buttonState, setButtonState] = useState<ButtonState>('idle');
   const [isFieldFocused, setIsFieldFocused] = useState(false);
   const [showVisualScene, setShowVisualScene] = useState<boolean>(() =>
@@ -53,6 +57,9 @@ export default function AuthPage({ mode }: AuthPageProps) {
     setEmailError(null);
     setPasswordError(null);
     setNameError(null);
+    setEmailDirty(false);
+    setPasswordDirty(false);
+    setNameDirty(false);
     setFormError(null);
     setButtonState('idle');
     submittingRef.current = false;
@@ -209,9 +216,12 @@ export default function AuthPage({ mode }: AuthPageProps) {
                 error={nameError}
                 onChange={(e) => {
                   setDisplayName(e.target.value);
+                  setNameDirty(true);
                   if (nameError) setNameError(null);
                 }}
-                onBlur={() => setNameError(validateDisplayName(displayName))}
+                onBlur={() => {
+                  if (nameDirty) setNameError(validateDisplayName(displayName));
+                }}
                 disabled={buttonState !== 'idle'}
                 required
               />
@@ -228,9 +238,12 @@ export default function AuthPage({ mode }: AuthPageProps) {
               error={emailError}
               onChange={(e) => {
                 setEmail(e.target.value);
+                setEmailDirty(true);
                 if (emailError) setEmailError(null);
               }}
-              onBlur={() => setEmailError(validateEmail(email))}
+              onBlur={() => {
+                if (emailDirty) setEmailError(validateEmail(email));
+              }}
               disabled={buttonState !== 'idle'}
               required
             />
@@ -245,9 +258,12 @@ export default function AuthPage({ mode }: AuthPageProps) {
               error={passwordError}
               onChange={(e) => {
                 setPassword(e.target.value);
+                setPasswordDirty(true);
                 if (passwordError) setPasswordError(null);
               }}
-              onBlur={() => setPasswordError(validatePassword(password))}
+              onBlur={() => {
+                if (passwordDirty) setPasswordError(validatePassword(password));
+              }}
               disabled={buttonState !== 'idle'}
               required
             />

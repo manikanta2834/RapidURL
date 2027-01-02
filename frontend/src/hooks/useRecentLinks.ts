@@ -51,5 +51,17 @@ export function useRecentLinks() {
     });
   }, []);
 
-  return { links, addLink, clearLinks, removeLink };
+  const updateLink = useCallback((updated: ShortenResponse) => {
+    setLinks((prev) => {
+      const next = prev.map((x) => (x.code === updated.code ? { ...x, ...updated } : x));
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // Ignore
+      }
+      return next;
+    });
+  }, []);
+
+  return { links, addLink, clearLinks, removeLink, updateLink };
 }

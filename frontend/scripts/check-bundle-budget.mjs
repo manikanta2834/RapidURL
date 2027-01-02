@@ -13,7 +13,10 @@ for (const file of readdirSync(assetsDir)) {
     file.startsWith('AnalyticsDashboard-') ||
     file.startsWith('AuthPage-') ||
     file.startsWith('ShortResultCard-') ||
-    file.startsWith('CompressionScene-')
+    file.startsWith('CompressionScene-') ||
+    file.startsWith('QrCodeDisplay-') ||
+    file.startsWith('QrCodePanel-') ||
+    file.startsWith('QrDialog-')
   ) {
     continue; // Lazy-loaded chunks excluded from initial load budget
   }

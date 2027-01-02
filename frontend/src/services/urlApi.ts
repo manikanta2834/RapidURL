@@ -7,6 +7,7 @@ import type {
   ShortenRequest,
   ShortenResponse,
   SystemMetricsResponse,
+  UpdateUrlRequest,
   WebhookResponse,
 } from '../types/api';
 import { authorizedFetch } from './authApi';
@@ -66,8 +67,9 @@ export async function getSystemMetrics(): Promise<SystemMetricsResponse> {
   return (await response.json()) as SystemMetricsResponse;
 }
 
-export async function getAnalytics(code: string): Promise<AnalyticsResponse> {
-  const response = await authorizedFetch(`/api/v1/analytics/${encodeURIComponent(code)}`);
+export async function getAnalytics(code: string, days: 7 | 30 = 30): Promise<AnalyticsResponse> {
+  const query = days === 7 ? '?days=7' : '';
+  const response = await authorizedFetch(`/api/v1/analytics/${encodeURIComponent(code)}${query}`);
   if (!response.ok) {
     let message = `Failed to load analytics (${response.status})`;
     try {
@@ -81,6 +83,30 @@ export async function getAnalytics(code: string): Promise<AnalyticsResponse> {
     throw new Error(message);
   }
   return (await response.json()) as AnalyticsResponse;
+}
+
+export async function updateShortUrl(
+  code: string,
+  request: UpdateUrlRequest
+): Promise<ShortenResponse> {
+  const response = await authorizedFetch(`/api/v1/urls/${encodeURIComponent(code)}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(request),
+  });
+  if (!response.ok) {
+    let message = `Failed to update short URL (${response.status})`;
+    try {
+      const errBody = (await response.json()) as Partial<ApiErrorResponse>;
+      if (errBody.message) {
+        message = errBody.message;
+      }
+    } catch {
+      // Fallback to status message
+    }
+    throw new Error(message);
+  }
+  return (await response.json()) as ShortenResponse;
 }
 
 export async function deleteShortUrl(code: string): Promise<void> {

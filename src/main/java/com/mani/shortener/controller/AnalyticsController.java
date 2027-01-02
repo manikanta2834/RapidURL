@@ -11,6 +11,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -36,9 +37,13 @@ public class AnalyticsController {
     @GetMapping("/{code}")
     public ResponseEntity<AnalyticsResponse> getAnalytics(
             @PathVariable String code,
+            @RequestParam(defaultValue = "30") int days,
             @AuthenticationPrincipal AuthenticatedUser user) {
         ownershipGuard.requireOwnerOrAdmin(code, user);
-        return ResponseEntity.ok(analyticsQueryService.getAnalytics(code));
+        AnalyticsResponse response = days == 30
+                ? analyticsQueryService.getAnalytics(code)
+                : analyticsQueryService.getAnalytics(code, days);
+        return ResponseEntity.ok(response);
     }
 
     @GetMapping("/{code}/insights")

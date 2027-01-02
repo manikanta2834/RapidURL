@@ -6,7 +6,9 @@ import com.mani.shortener.domain.UrlMapping;
 import com.mani.shortener.dto.PagedLinksResponse;
 import com.mani.shortener.dto.ShortenRequest;
 import com.mani.shortener.dto.ShortenResponse;
+import com.mani.shortener.dto.UpdateUrlRequest;
 import com.mani.shortener.exception.CodeConflictException;
+import com.mani.shortener.exception.InvalidUrlException;
 import com.mani.shortener.exception.UrlExpiredException;
 import com.mani.shortener.exception.UrlNotFoundException;
 import com.mani.shortener.id.Base62Encoder;
@@ -16,10 +18,14 @@ import com.mani.shortener.repository.UrlMappingRepository;
 import com.mani.shortener.security.AuthenticatedUser;
 import com.mani.shortener.security.UrlOwnershipGuard;
 import com.mani.shortener.security.UrlSafetyService;
+import java.net.URI;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.beans.factory.annotation.Value;
@@ -76,6 +82,7 @@ public class UrlShortenerService {
     @Transactional
     public ShortenResponse shorten(ShortenRequest request, UUID userId) {
         String normalizedUrl = validationService.validateAndNormalize(request.longUrl());
+        validateNotSelfShortLink(normalizedUrl);
         safetyService.checkSafe(normalizedUrl);
         Instant now = clock.instant();
         Instant expiresAt = request.ttlDays() != null
@@ -172,6 +179,44 @@ public class UrlShortenerService {
     }
 
     @Transactional
+    public ShortenResponse update(String code, UpdateUrlRequest request, AuthenticatedUser user) {
+        if (user == null) {
+            throw new AccessDeniedException("Authentication required");
+        }
+        UrlMapping mapping = repository.findByCode(code)
+                .orElseThrow(() -> new UrlNotFoundException(code));
+        UrlOwnershipGuard.assertOwnerOrAdmin(mapping, user);
+
+        String normalizedUrl = validationService.validateAndNormalize(request.longUrl());
+        validateNotSelfShortLink(normalizedUrl);
+        safetyService.checkSafe(normalizedUrl);
+
+        Instant newExpiresAt = request.ttlDays() != null
+                ? clock.instant().plus(Duration.ofDays(request.ttlDays()))
+                : null;
+        mapping.updateDestinationAndExpiry(normalizedUrl, newExpiresAt);
+        repository.saveAndFlush(mapping);
+        cacheService.evict(code);
+
+        long totalClicks = 0L;
+        for (Object[] row : repository.sumClicksByShortCodes(List.of(code))) {
+            if (row != null && row.length >= 2 && row[1] != null) {
+                totalClicks = ((Number) row[1]).longValue();
+            }
+        }
+        return new ShortenResponse(
+                mapping.getCode(),
+                baseUrl + "/" + mapping.getCode(),
+                mapping.getLongUrl(),
+                mapping.getCreatedAt(),
+                mapping.getExpiresAt(),
+                mapping.isCustomAlias(),
+                mapping.getCategory(),
+                totalClicks
+        );
+    }
+
+    @Transactional
     public void delete(String code, AuthenticatedUser user) {
         if (user == null) {
             throw new AccessDeniedException("Authentication required");
@@ -189,6 +234,15 @@ public class UrlShortenerService {
         int safeSize = Math.min(Math.max(size, 1), 50);
         Page<UrlMapping> result = repository.findByUserIdOrderByCreatedAtDesc(
                 userId, PageRequest.of(safePage, safeSize));
+        List<String> codes = result.getContent().stream().map(UrlMapping::getCode).toList();
+        Map<String, Long> clickCounts = new HashMap<>();
+        if (!codes.isEmpty()) {
+            for (Object[] row : repository.sumClicksByShortCodes(codes)) {
+                if (row != null && row.length >= 2 && row[0] != null && row[1] != null) {
+                    clickCounts.put(row[0].toString(), ((Number) row[1]).longValue());
+                }
+            }
+        }
         List<ShortenResponse> items = result.getContent().stream()
                 .map(m -> new ShortenResponse(
                         m.getCode(),
@@ -197,7 +251,8 @@ public class UrlShortenerService {
                         m.getCreatedAt(),
                         m.getExpiresAt(),
                         m.isCustomAlias(),
-                        m.getCategory()
+                        m.getCategory(),
+                        clickCounts.getOrDefault(m.getCode(), 0L)
                 ))
                 .toList();
         return new PagedLinksResponse(
@@ -207,6 +262,29 @@ public class UrlShortenerService {
                 result.getTotalElements(),
                 result.getTotalPages()
         );
+    }
+
+    private void validateNotSelfShortLink(String normalizedUrl) {
+        try {
+            URI base = URI.create(baseUrl);
+            URI target = URI.create(normalizedUrl);
+            String baseHost = base.getHost();
+            String targetHost = target.getHost();
+            if (baseHost != null && targetHost != null
+                    && baseHost.equalsIgnoreCase(targetHost)
+                    && effectivePort(base) == effectivePort(target)) {
+                throw new InvalidUrlException("Shortening RapidURL's own short links is not allowed");
+            }
+        } catch (IllegalArgumentException ex) {
+            // URL syntax already validated before this check
+        }
+    }
+
+    private int effectivePort(URI uri) {
+        if (uri.getPort() != -1) {
+            return uri.getPort();
+        }
+        return "https".equalsIgnoreCase(uri.getScheme()) ? 443 : 80;
     }
 
     private String handleCacheLookup(String code, LookupResult result) {

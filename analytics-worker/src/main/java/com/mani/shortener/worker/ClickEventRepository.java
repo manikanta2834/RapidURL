@@ -25,8 +25,20 @@ public class ClickEventRepository {
             Instant clickedAt,
             String ipHash,
             String userAgent,
-            String referrer
-    ) {}
+            String referrer,
+            String source,
+            String country
+    ) {
+        public ParsedClickEvent(
+                UUID eventId,
+                String shortCode,
+                Instant clickedAt,
+                String ipHash,
+                String userAgent,
+                String referrer) {
+            this(eventId, shortCode, clickedAt, ipHash, userAgent, referrer, "direct", null);
+        }
+    }
 
     public record TriggeredWebhook(String shortCode, String webhookUrl, long thresholdClicks, long totalClicks) {}
 
@@ -49,8 +61,8 @@ public class ClickEventRepository {
         for (ParsedClickEvent event : events) {
             int inserted = jdbcTemplate.update(
                     """
-                    INSERT INTO click_events (event_id, short_code, clicked_at, ip_hash, user_agent, referrer)
-                    VALUES (?, ?, ?, ?, ?, ?)
+                    INSERT INTO click_events (event_id, short_code, clicked_at, ip_hash, user_agent, referrer, source, country)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                     ON CONFLICT (event_id) DO NOTHING
                     """,
                     event.eventId(),
@@ -58,7 +70,9 @@ public class ClickEventRepository {
                     Timestamp.from(event.clickedAt()),
                     event.ipHash(),
                     event.userAgent(),
-                    event.referrer()
+                    event.referrer(),
+                    "qr".equalsIgnoreCase(event.source()) ? "qr" : "direct",
+                    event.country()
             );
 
             if (inserted > 0) {

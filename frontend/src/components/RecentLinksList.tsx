@@ -1,8 +1,18 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { BarChart3, Check, Copy, ExternalLink, Trash2 } from 'lucide-react';
+import { BarChart3, Check, Copy, ExternalLink, QrCode, Trash2 } from 'lucide-react';
 import type { ShortenResponse } from '../types/api';
 import { copyToClipboard } from '../utils/clipboard';
+import { ConfirmDialog } from './ui/ConfirmDialog';
+
+const QrDialog = lazy(() => import('./ui/QrDialog'));
+
+function formatShortDate(iso: string | null | undefined): string {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '—';
+  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+}
 
 interface RecentLinksListProps {
   links: ShortenResponse[];
@@ -12,6 +22,8 @@ interface RecentLinksListProps {
 export function RecentLinksList({ links, onClear }: RecentLinksListProps) {
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const [filter, setFilter] = useState('');
+  const [confirmClearOpen, setConfirmClearOpen] = useState(false);
+  const [qrItem, setQrItem] = useState<ShortenResponse | null>(null);
   const copyTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -93,8 +105,8 @@ export function RecentLinksList({ links, onClear }: RecentLinksListProps) {
               onChange={(e) => setFilter(e.target.value)}
             />
           )}
-          <button type="button" className="btn-ghost" onClick={onClear}>
-            <Trash2 size={14} />
+          <button type="button" className="btn-ghost" onClick={() => setConfirmClearOpen(true)}>
+            <Trash2 size={14} aria-hidden="true" />
             <span>Clear</span>
           </button>
         </div>
@@ -118,6 +130,13 @@ export function RecentLinksList({ links, onClear }: RecentLinksListProps) {
                 <span className="recent-long" title={item.originalUrl}>
                   {item.originalUrl}
                 </span>
+                <div className="recent-meta-row tabular">
+                  <span>{item.totalClicks ?? 0} {(item.totalClicks ?? 0) === 1 ? 'click' : 'clicks'}</span>
+                  <span aria-hidden="true">·</span>
+                  <span>Created {formatShortDate(item.createdAt)}</span>
+                  <span aria-hidden="true">·</span>
+                  <span>{item.expiresAt ? `Expires ${formatShortDate(item.expiresAt)}` : 'No expiration'}</span>
+                </div>
               </div>
               <div className="recent-actions">
                 <button
@@ -128,6 +147,15 @@ export function RecentLinksList({ links, onClear }: RecentLinksListProps) {
                   onClick={() => copyItem(item)}
                 >
                   {copiedCode === item.code ? <Check size={14} color="var(--success)" /> : <Copy size={14} />}
+                </button>
+                <button
+                  type="button"
+                  className="btn-icon"
+                  aria-label={`QR code for ${item.code}`}
+                  title="QR code"
+                  onClick={() => setQrItem(item)}
+                >
+                  <QrCode size={14} aria-hidden="true" />
                 </button>
                 <a
                   href={item.shortUrl}
@@ -151,6 +179,31 @@ export function RecentLinksList({ links, onClear }: RecentLinksListProps) {
             </li>
           ))}
         </ul>
+      )}
+
+      <ConfirmDialog
+        open={confirmClearOpen}
+        title="Clear recent links?"
+        description={`This removes ${links.length} saved link${links.length === 1 ? '' : 's'} from this browser's recent list. Your shortened links and analytics on the server will not be deleted.`}
+        confirmLabel="Clear list"
+        danger
+        onCancel={() => setConfirmClearOpen(false)}
+        onConfirm={() => {
+          setConfirmClearOpen(false);
+          onClear();
+        }}
+      />
+
+      {qrItem && (
+        <Suspense fallback={null}>
+          <QrDialog
+            open
+            code={qrItem.code}
+            shortUrl={qrItem.shortUrl}
+            expiresAt={qrItem.expiresAt}
+            onClose={() => setQrItem(null)}
+          />
+        </Suspense>
       )}
     </section>
   );

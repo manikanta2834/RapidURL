@@ -128,7 +128,7 @@ export function ShortenerForm({ onSuccess }: ShortenerFormProps) {
     <form onSubmit={handleSubmit} className="card" noValidate>
       <h1 className="hero-title">Shorten a link</h1>
       <p className="hero-subtitle">
-        Long links in, clean links out — with Base62 IDs, Redis edge caching, and async click analytics.
+        Create short links and see who clicks them.
       </p>
 
       <div className="form-row">

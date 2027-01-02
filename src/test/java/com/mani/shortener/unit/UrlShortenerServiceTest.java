@@ -180,4 +180,41 @@ class UrlShortenerServiceTest {
         assertThat(listed.totalElements()).isEqualTo(1);
         assertThat(listed.items().get(0).shortUrl()).isEqualTo("http://localhost:8080/own2");
     }
+
+    @Test
+    void shortenShouldRejectOwnShortLinks() {
+        assertThatThrownBy(() -> service.shorten(new ShortenRequest("http://localhost:8080/6LAze", 7L)))
+                .isInstanceOf(com.mani.shortener.exception.InvalidUrlException.class)
+                .hasMessageContaining("own short links");
+        verify(repository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void updateEnforcesOwnershipUpdatesDestinationAndEvictsCache() {
+        java.util.UUID ownerId = java.util.UUID.randomUUID();
+        java.util.UUID otherId = java.util.UUID.randomUUID();
+        com.mani.shortener.security.AuthenticatedUser owner =
+                new com.mani.shortener.security.AuthenticatedUser(ownerId, "owner@example.com", com.mani.shortener.domain.UserRole.USER);
+        com.mani.shortener.security.AuthenticatedUser other =
+                new com.mani.shortener.security.AuthenticatedUser(otherId, "other@example.com", com.mani.shortener.domain.UserRole.USER);
+
+        UrlMapping owned = new UrlMapping(
+                100_000_003L, "edit1", "https://example.com/old", clock.instant(), null, false, null, ownerId);
+        when(repository.findByCode("edit1")).thenReturn(Optional.of(owned));
+
+        assertThatThrownBy(() -> service.update("edit1", new com.mani.shortener.dto.UpdateUrlRequest("https://example.com/new", 30L), other))
+                .isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
+        verify(cacheService, never()).evict("edit1");
+
+        when(repository.saveAndFlush(any(UrlMapping.class))).thenAnswer(inv -> inv.getArgument(0));
+        ShortenResponse updated = service.update(
+                "edit1",
+                new com.mani.shortener.dto.UpdateUrlRequest("https://example.com/new", 30L),
+                owner);
+
+        assertThat(updated.code()).isEqualTo("edit1");
+        assertThat(updated.originalUrl()).isEqualTo("https://example.com/new");
+        assertThat(updated.expiresAt()).isEqualTo(clock.instant().plusSeconds(30L * 86400L));
+        verify(cacheService).evict("edit1");
+    }
 }

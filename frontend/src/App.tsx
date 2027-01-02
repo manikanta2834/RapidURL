@@ -92,7 +92,7 @@ export function HomePage({ links, onAddLink, onClearLinks }: HomePageProps) {
 }
 
 export function App() {
-  const { links, addLink, clearLinks, removeLink } = useRecentLinks();
+  const { links, addLink, clearLinks, removeLink, updateLink } = useRecentLinks();
 
   return (
     <AuthProvider>
@@ -122,7 +122,11 @@ export function App() {
                 path="/dashboard"
                 element={
                   <RequireAuth>
-                    <AnalyticsDashboard onDeleted={removeLink} recentLinks={links} />
+                    <AnalyticsDashboard
+                      onDeleted={removeLink}
+                      onUpdated={updateLink}
+                      recentLinks={links}
+                    />
                   </RequireAuth>
                 }
               />
@@ -130,7 +134,11 @@ export function App() {
                 path="/dashboard/:code"
                 element={
                   <RequireAuth>
-                    <AnalyticsDashboard onDeleted={removeLink} recentLinks={links} />
+                    <AnalyticsDashboard
+                      onDeleted={removeLink}
+                      onUpdated={updateLink}
+                      recentLinks={links}
+                    />
                   </RequireAuth>
                 }
               />

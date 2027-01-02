@@ -288,7 +288,11 @@ public class StreamConsumerService {
         String ipHash = requireField(v, "ipHash");
         String userAgent = v.get("userAgent") != null ? String.valueOf(v.get("userAgent")) : "";
         String referrer = v.get("referrer") != null ? String.valueOf(v.get("referrer")) : "";
-        return new ParsedClickEvent(eventId, shortCode, timestamp, ipHash, userAgent, referrer);
+        String rawSource = v.get("source") != null ? String.valueOf(v.get("source")) : "direct";
+        String source = "qr".equalsIgnoreCase(rawSource.trim()) ? "qr" : "direct";
+        String rawCountry = v.get("country") != null ? String.valueOf(v.get("country")).trim() : "";
+        String country = rawCountry.isEmpty() ? null : rawCountry.substring(0, Math.min(rawCountry.length(), 64));
+        return new ParsedClickEvent(eventId, shortCode, timestamp, ipHash, userAgent, referrer, source, country);
     }
 
     private String requireField(Map<Object, Object> map, String key) {

@@ -19,6 +19,13 @@ export function validateHttpUrl(raw: string): string | null {
     if (parsed.username || parsed.password) {
       return 'URL must not contain embedded credentials.';
     }
+    if (
+      typeof window !== 'undefined' &&
+      window.location?.host &&
+      parsed.host.toLowerCase() === window.location.host.toLowerCase()
+    ) {
+      return 'You cannot shorten a RapidURL short link.';
+    }
     return null;
   } catch {
     return 'Please enter a valid URL (e.g. https://example.com/path).';

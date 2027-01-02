@@ -80,6 +80,11 @@ public class UrlMapping {
         return expiresAt != null && !expiresAt.isAfter(now);
     }
 
+    public void updateDestinationAndExpiry(String longUrl, Instant expiresAt) {
+        this.longUrl = longUrl;
+        this.expiresAt = expiresAt;
+    }
+
     public Long getId() {
         return id;
     }

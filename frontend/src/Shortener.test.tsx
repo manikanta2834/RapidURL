@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -57,9 +57,12 @@ describe('Shortener UI', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: /Shorten/i }));
 
-    await waitFor(() => {
-      expect(screen.getByLabelText('Shortened URL result')).toBeInTheDocument();
-    });
+    await waitFor(
+      () => {
+        expect(screen.getByLabelText('Shortened URL result')).toBeInTheDocument();
+      },
+      { timeout: 4000 }
+    );
     expect(screen.getByLabelText('QR Code')).toBeInTheDocument();
     expect(screen.getByText('Recent Links')).toBeInTheDocument();
   });
@@ -135,5 +138,55 @@ describe('Shortener UI', () => {
     });
     expect(screen.getByText('/gh-rapidurl')).toBeInTheDocument();
     expect(screen.getByText('Developer')).toBeInTheDocument();
+  });
+
+  it('blocks shortening RapidURL own short links client-side and confirms before clearing', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    render(<TestShortenerShell />);
+
+    fireEvent.change(screen.getByLabelText('Long URL'), {
+      target: { value: `${window.location.origin}/abc123` },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Shorten/i }));
+
+    expect(screen.getByRole('alert')).toHaveTextContent(/cannot shorten a RapidURL short link/i);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('opens QR dialog from recent link row with expiry warning and closes on Escape', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          code: 'qrTest1',
+          shortUrl: 'http://localhost:8080/qrTest1',
+          originalUrl: 'https://example.com/qr-page',
+          createdAt: '2026-12-18T00:00:00Z',
+          expiresAt: '2027-01-18T00:00:00Z',
+        }),
+        { status: 201, headers: { 'Content-Type': 'application/json' } }
+      )
+    );
+
+    render(<TestShortenerShell />);
+    fireEvent.change(screen.getByLabelText('Long URL'), {
+      target: { value: 'https://example.com/qr-page' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Shorten/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'QR code for qrTest1' })).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'QR code for qrTest1' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+    });
+    expect(within(screen.getByRole('dialog')).getByText(/This QR code stops working on/i)).toBeInTheDocument();
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
   });
 });

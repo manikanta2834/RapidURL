@@ -117,7 +117,7 @@ a {
 .nav-link {
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: 8px;
   padding: 0.38rem 0.75rem;
   border-radius: 0.5rem;
   font-size: 0.84rem;
@@ -372,7 +372,7 @@ a {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.42rem;
+  gap: 8px;
   border-radius: 0.65rem;
   font-size: 0.88rem;
   font-weight: 600;
@@ -1018,6 +1018,7 @@ a {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 8px;
   padding: 0.42rem 0.9rem;
   border-radius: 0.55rem;
   font-size: 0.85rem;
@@ -1313,7 +1314,210 @@ a {
   flex: 0 0 130px;
 }
 
+.recent-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.25rem;
+  font-size: 0.78rem;
+  color: var(--subtle);
+}
+
+.empty-analytics {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  align-items: flex-start;
+}
+
+.empty-analytics-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(20, 32, 30, 0.45);
+}
+
+.modal-dialog {
+  width: 100%;
+  max-width: 440px;
+  max-height: calc(100vh - 2rem);
+  overflow-y: auto;
+}
+
+.modal-title {
+  margin: 0 0 0.5rem;
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--heading);
+}
+
+.modal-desc {
+  margin: 0 0 1.25rem;
+  font-size: 0.92rem;
+  color: var(--body);
+  line-height: 1.5;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.qr-panel-stack,
+.qr-panel-compact {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.qr-panel-compact {
+  max-width: 260px;
+}
+
+.qr-actions-grid {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.qr-expiry-warning {
+  margin: 0;
+  padding: 0.42rem 0.7rem;
+  border-radius: 0.5rem;
+  background: var(--amber-soft);
+  color: var(--on-amber);
+  font-size: 0.8rem;
+  font-weight: 500;
+  text-align: center;
+}
+
+.qr-modal-dialog {
+  max-width: min(440px, calc(100vw - 1.5rem));
+}
+
+.qr-modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.qr-modal-url {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--teal);
+  word-break: break-all;
+}
+
+.overview-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  align-items: center;
+  margin-top: 1rem;
+}
+
+.overview-search {
+  flex: 1 1 220px;
+}
+
+.overview-sort {
+  flex: 0 0 auto;
+  width: auto;
+  min-width: 150px;
+}
+
+.badge-expired {
+  background: var(--danger-soft);
+  border-color: var(--danger-border);
+  color: var(--danger);
+}
+
+.breakdown-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 0.9rem;
+}
+
+.breakdown-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.breakdown-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.breakdown-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.84rem;
+}
+
+.breakdown-label {
+  color: var(--heading);
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.breakdown-count {
+  color: var(--body);
+  font-size: 0.8rem;
+  flex-shrink: 0;
+}
+
+.breakdown-track {
+  width: 100%;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--surface-muted);
+  overflow: hidden;
+}
+
+.breakdown-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--teal);
+  transition: width 0.25s ease;
+}
+
 @media (max-width: 640px) {
+  .overview-sort {
+    width: 100%;
+  }
+
+  .qr-actions-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .webhook-threshold-input {
     flex: 1 1 100%;
   }

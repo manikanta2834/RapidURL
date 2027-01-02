@@ -5,6 +5,11 @@ export interface ShortenRequest {
   category?: string | null;
 }
 
+export interface UpdateUrlRequest {
+  longUrl: string;
+  ttlDays: number | null;
+}
+
 export interface ShortenResponse {
   code: string;
   shortUrl: string;
@@ -13,6 +18,7 @@ export interface ShortenResponse {
   expiresAt: string | null;
   customAlias?: boolean;
   category?: string | null;
+  totalClicks?: number;
 }
 
 export interface AliasSuggestionResponse {
@@ -42,11 +48,21 @@ export interface RecentClick {
   userAgent: string;
 }
 
+export interface BreakdownItem {
+  label: string;
+  clicks: number;
+}
+
 export interface AnalyticsResponse {
   shortCode: string;
   totalClicks: number;
   dailyClicks: DailyClickStat[];
   recentActivity: RecentClick[];
+  days?: number;
+  qrScans?: number;
+  byReferrer?: BreakdownItem[];
+  byDevice?: BreakdownItem[];
+  byCountry?: BreakdownItem[];
 }
 
 export interface AnalyticsInsightResponse {
