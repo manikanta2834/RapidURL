@@ -10,10 +10,17 @@ interface ShortResultCardProps {
   result: ShortenResponse;
 }
 
+function getThemeToken(name: string, fallback: string): string {
+  if (typeof window === 'undefined') return fallback;
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+}
+
 export function ShortResultCard({ result }: ShortResultCardProps) {
   const [copied, setCopied] = useState(false);
   const qrContainerRef = useRef<HTMLDivElement>(null);
   const copyTimerRef = useRef<number | null>(null);
+  const qrBg = getThemeToken('--surface', '#FFFFFF');
+  const qrFg = getThemeToken('--heading', '#14201E');
 
   useEffect(() => {
     return () => {
@@ -55,7 +62,7 @@ export function ShortResultCard({ result }: ShortResultCardProps) {
       canvas.height = 256;
       const ctx = canvas.getContext('2d');
       if (ctx) {
-        ctx.fillStyle = '#ffffff';
+        ctx.fillStyle = qrBg;
         ctx.fillRect(0, 0, 256, 256);
         ctx.drawImage(img, 0, 0, 256, 256);
         canvas.toBlob((pngBlob) => {
@@ -128,7 +135,7 @@ export function ShortResultCard({ result }: ShortResultCardProps) {
 
       <div className="qr-panel">
         <div ref={qrContainerRef} className="qr-box" aria-label="QR Code">
-          <QRCodeSVG value={result.shortUrl} size={112} bgColor="#ffffff" fgColor="#0B1020" />
+          <QRCodeSVG value={result.shortUrl} size={112} bgColor={qrBg} fgColor={qrFg} />
         </div>
         <span className="qr-caption">Scan to open</span>
       </div>

@@ -1,0 +1,45 @@
+:root {
+  color-scheme: light;
+
+  /* Core 3-colour light palette */
+  --bg: #F7F9F8;
+  --teal: #0F5C54;
+  --amber: #F2A93B;
+
+  /* Supporting neutrals */
+  --surface: #FFFFFF;
+  --surface-muted: #EEF3F1;
+  --surface-hover: #E4ECE9;
+  --border: #D5DEDB;
+  --border-strong: #B8C7C2;
+  --heading: #14201E;
+  --body: #4A5A57;
+  --subtle: #5C6D6A;
+
+  /* Teal interactive states */
+  --teal-hover: #0A453F;
+  --teal-active: #083833;
+  --teal-soft: rgba(15, 92, 84, 0.10);
+  --teal-border: rgba(15, 92, 84, 0.28);
+  --teal-ring: rgba(15, 92, 84, 0.20);
+  --on-teal: #FFFFFF;
+
+  /* Amber accent (highlights, chart peak, 3D accent only — never text on light) */
+  --amber-soft: rgba(242, 169, 59, 0.22);
+  --on-amber: #14201E;
+
+  /* Error only */
+  --danger: #B91C1C;
+  --danger-hover: #991B1B;
+  --danger-soft: rgba(185, 28, 28, 0.08);
+  --danger-border: rgba(185, 28, 28, 0.32);
+  --danger-ring: rgba(185, 28, 28, 0.18);
+
+  /* Neutral shadow & loading skeleton */
+  --shadow-card: 0 1px 3px rgba(20, 32, 30, 0.06), 0 8px 24px -12px rgba(20, 32, 30, 0.08);
+  --skeleton-base: #E4ECE9;
+
+  /* Typography */
+  --font-display: 'Space Grotesk', system-ui, -apple-system, sans-serif;
+  --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}

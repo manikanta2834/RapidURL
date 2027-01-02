@@ -1,36 +1,18 @@
+@import './theme.css';
+
+/* Semantic aliases mapped strictly to theme.css variables */
 :root {
-  color-scheme: dark;
-  --ink: #0b1020;
-  --bg: var(--ink);
-  --bg-elevated: #0f162b;
-  --surface: #141b30;
-  --surface-2: #1a233d;
-  --surface-hover: #212c4b;
-  --border: #2a3352;
-  --border-strong: #3c4870;
-  --text: #f4f6ff;
-  --body: #a9b2cc;
-  --muted: #a9b2cc;
-  --subtle: #7c86a5;
-  --iris: #5b52e8;
-  --iris-hover: #4c43d6;
-  --iris-active: #4239c2;
-  --iris-soft: rgba(91, 82, 232, 0.14);
-  --iris-link: #a5a0ff;
-  --primary: var(--iris);
-  --primary-hover: var(--iris-hover);
-  --primary-soft: var(--iris-soft);
-  --accent: var(--iris-link);
-  --accent-text: var(--iris-link);
-  --mint: #2de2c5;
-  --mint-soft: rgba(45, 226, 197, 0.12);
-  --success: var(--mint);
-  --success-soft: var(--mint-soft);
-  --danger: #f87171;
-  --danger-soft: rgba(248, 113, 113, 0.12);
-  --font-display: 'Space Grotesk', system-ui, -apple-system, sans-serif;
-  --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --shadow-card: 0 10px 30px -14px rgba(2, 6, 23, 0.75);
+  --bg-elevated: var(--surface-muted);
+  --surface-2: var(--surface-muted);
+  --text: var(--heading);
+  --muted: var(--body);
+  --primary: var(--teal);
+  --primary-hover: var(--teal-hover);
+  --primary-soft: var(--teal-soft);
+  --accent: var(--teal);
+  --accent-text: var(--teal);
+  --success: var(--teal);
+  --success-soft: var(--teal-soft);
   font-family: var(--font-sans);
 }
 
@@ -46,7 +28,7 @@ body {
 }
 
 body {
-  background-color: var(--ink);
+  background-color: var(--bg);
   color: var(--body);
   min-height: 100vh;
   line-height: 1.5;
@@ -59,7 +41,7 @@ h3,
 h4,
 .brand {
   font-family: var(--font-display);
-  color: var(--text);
+  color: var(--heading);
 }
 
 a {
@@ -110,9 +92,9 @@ a {
   width: 34px;
   height: 34px;
   border-radius: 0.6rem;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  color: var(--mint);
+  background: var(--teal);
+  border: 1px solid var(--teal-hover);
+  color: var(--on-teal);
 }
 
 .header-actions {
@@ -149,9 +131,8 @@ a {
 }
 
 .nav-link-active {
-  background: var(--surface-2);
-  color: var(--text);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  background: var(--teal);
+  color: var(--on-teal);
 }
 
 .badge {
@@ -162,21 +143,21 @@ a {
   font-weight: 500;
   padding: 0.24rem 0.62rem;
   border-radius: 999px;
-  background: var(--surface-2);
+  background: var(--surface-muted);
   border: 1px solid var(--border);
-  color: var(--muted);
+  color: var(--body);
 }
 
 .badge-success {
-  background: var(--mint-soft);
-  border-color: rgba(45, 226, 197, 0.35);
-  color: var(--mint);
+  background: var(--teal-soft);
+  border-color: var(--teal-border);
+  color: var(--teal);
 }
 
 .badge-accent {
-  background: var(--primary-soft);
-  border-color: var(--border-strong);
-  color: var(--accent-text);
+  background: var(--amber-soft);
+  border-color: var(--amber);
+  color: var(--on-amber);
 }
 
 .stack {
@@ -196,12 +177,12 @@ a {
 }
 
 .card-result {
-  border-color: rgba(45, 226, 197, 0.45);
+  border-color: var(--teal-border);
   background: var(--surface);
 }
 
 .card-ai {
-  border-color: rgba(91, 82, 232, 0.45);
+  border-color: var(--amber);
   background: var(--surface);
 }
 
@@ -272,10 +253,10 @@ a {
 .input,
 .select {
   width: 100%;
-  background: var(--ink);
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 0.68rem;
-  color: var(--text);
+  color: var(--heading);
   padding: 0.75rem 0.95rem;
   font-size: 1rem;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
@@ -320,8 +301,8 @@ a {
 .input:focus,
 .select:focus {
   outline: none;
-  border-color: var(--mint);
-  box-shadow: 0 0 0 3px rgba(45, 226, 197, 0.18);
+  border-color: var(--teal);
+  box-shadow: 0 0 0 3px var(--teal-ring);
 }
 
 .form-meta-bar {
@@ -369,8 +350,8 @@ a {
 }
 
 .ttl-pill-active {
-  background: var(--primary);
-  color: #fff;
+  background: var(--teal);
+  color: var(--on-teal);
 }
 
 .url-status-pill {
@@ -378,7 +359,7 @@ a {
   align-items: center;
   gap: 0.35rem;
   font-size: 0.78rem;
-  color: var(--mint);
+  color: var(--teal);
 }
 
 /* Buttons */
@@ -418,22 +399,22 @@ a {
 .nav-cta:focus-visible,
 .input-toggle-btn:focus-visible,
 .text-link:focus-visible {
-  outline: 2px solid var(--mint);
+  outline: 2px solid var(--teal);
   outline-offset: 2px;
 }
 
 .btn-primary {
-  background: var(--iris);
-  color: #ffffff;
+  background: var(--teal);
+  color: var(--on-teal);
   padding: 0.75rem 1.25rem;
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: var(--iris-hover);
+  background: var(--teal-hover);
 }
 
 .btn-primary:active:not(:disabled) {
-  background: var(--iris-active);
+  background: var(--teal-active);
 }
 
 .btn-primary:disabled {
@@ -466,14 +447,14 @@ a {
 }
 
 .btn-ghost:hover {
-  color: var(--text);
-  background: rgba(148, 163, 184, 0.08);
+  color: var(--heading);
+  background: var(--surface-muted);
 }
 
 .btn-icon {
-  background: var(--surface-2);
+  background: var(--surface-muted);
   border-color: var(--border);
-  color: var(--text);
+  color: var(--heading);
   padding: 0.48rem;
   min-width: 34px;
   min-height: 34px;
@@ -486,8 +467,8 @@ a {
 
 .btn-danger-outline {
   background: transparent;
-  border: 1px solid rgba(239, 68, 68, 0.45);
-  color: #fca5a5;
+  border: 1px solid var(--danger-border);
+  color: var(--danger);
   padding: 0.52rem 0.9rem;
 }
 
@@ -497,8 +478,12 @@ a {
 
 .btn-danger {
   background: var(--danger);
-  color: #fff;
+  color: var(--on-teal);
   padding: 0.52rem 0.9rem;
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: var(--danger-hover);
 }
 
 /* Alerts */
@@ -507,8 +492,8 @@ a {
   padding: 0.72rem 0.95rem;
   border-radius: 0.65rem;
   background: var(--danger-soft);
-  border: 1px solid rgba(239, 68, 68, 0.4);
-  color: #fecaca;
+  border: 1px solid var(--danger-border);
+  color: var(--danger);
   font-size: 0.88rem;
   line-height: 1.4;
 }
@@ -575,13 +560,14 @@ a {
 }
 
 .qr-box {
-  background: #fff;
+  background: var(--surface);
   padding: 0.65rem;
   border-radius: 0.8rem;
+  border: 1px solid var(--border);
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  box-shadow: var(--shadow-card);
 }
 
 .qr-caption {
@@ -633,9 +619,9 @@ a {
 }
 
 .chip-active {
-  border-color: var(--primary);
-  background: rgba(99, 102, 241, 0.26);
-  color: #fff;
+  border-color: var(--teal);
+  background: var(--teal);
+  color: var(--on-teal);
 }
 
 /* Recent Links & Empty State */
@@ -739,7 +725,7 @@ a {
 .feature-tile {
   padding: 1rem 1.1rem;
   border-radius: 0.85rem;
-  background: rgba(13, 20, 40, 0.72);
+  background: var(--surface);
   border: 1px solid var(--border);
 }
 
@@ -809,8 +795,7 @@ a {
   height: 185px;
   padding: 1rem 0.25rem 0.25rem;
   overflow-x: auto;
-  background-image: linear-gradient(to top, rgba(148, 163, 184, 0.08) 1px, transparent 1px);
-  background-size: 100% 36px;
+  border-top: 1px solid var(--border);
 }
 
 .bar-col {
@@ -833,7 +818,7 @@ a {
   width: 26px;
   display: flex;
   align-items: flex-end;
-  background: var(--ink);
+  background: var(--surface-muted);
   border: 1px solid var(--border);
   border-radius: 0.4rem;
   overflow: hidden;
@@ -841,17 +826,17 @@ a {
 
 .bar-fill {
   width: 100%;
-  background: var(--iris);
+  background: var(--teal);
   border-radius: 0.35rem 0.35rem 0 0;
   transition: height 0.25s ease, filter 0.15s ease;
 }
 
 .bar-col:hover .bar-fill {
-  filter: brightness(1.18);
+  filter: brightness(1.08);
 }
 
 .bar-fill-peak {
-  background: var(--mint);
+  background: var(--amber);
 }
 
 .bar-label {
@@ -886,7 +871,7 @@ a {
 }
 
 .activity-table tbody tr:hover {
-  background: rgba(148, 163, 184, 0.04);
+  background: var(--surface-muted);
 }
 
 .ua-cell {
@@ -900,22 +885,17 @@ a {
 /* Skeleton Loader */
 .skeleton {
   border-radius: 0.5rem;
-  background: linear-gradient(
-    90deg,
-    rgba(30, 41, 59, 0.6) 25%,
-    rgba(51, 65, 85, 0.6) 50%,
-    rgba(30, 41, 59, 0.6) 75%
-  );
-  background-size: 200% 100%;
-  animation: shimmer 1.4s infinite;
+  background: var(--skeleton-base);
+  animation: shimmer 1.4s ease-in-out infinite;
 }
 
 @keyframes shimmer {
-  0% {
-    background-position: 200% 0;
-  }
+  0%,
   100% {
-    background-position: -200% 0;
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
   }
 }
 
@@ -1042,19 +1022,19 @@ a {
   border-radius: 0.55rem;
   font-size: 0.85rem;
   font-weight: 600;
-  color: #ffffff;
-  background: var(--iris);
+  color: var(--on-teal);
+  background: var(--teal);
   border: 1px solid transparent;
   transition: background 0.15s ease;
 }
 
 .nav-cta:hover {
-  background: var(--iris-hover);
+  background: var(--teal-hover);
 }
 
 .nav-cta-active {
-  background: var(--iris-active);
-  border-color: var(--mint);
+  background: var(--teal-active);
+  border-color: var(--amber);
 }
 
 .header-user {
@@ -1064,20 +1044,20 @@ a {
 }
 
 .badge-mint {
-  background: var(--mint-soft);
-  border-color: rgba(45, 226, 197, 0.35);
-  color: var(--mint);
+  background: var(--teal-soft);
+  border-color: var(--teal-border);
+  color: var(--teal);
 }
 
 .text-link {
-  color: var(--iris-link);
-  font-weight: 500;
+  color: var(--teal);
+  font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 
 .text-link:hover {
-  color: var(--text);
+  color: var(--teal-hover);
 }
 
 .btn-full {
@@ -1085,8 +1065,8 @@ a {
 }
 
 .btn-success-state {
-  background: var(--mint) !important;
-  color: var(--ink) !important;
+  background: var(--teal-hover) !important;
+  color: var(--on-teal) !important;
 }
 
 /* Accessible Form Fields (16px+ inputs) */
@@ -1113,9 +1093,9 @@ a {
 .input-field {
   font-size: 1rem;
   min-height: 46px;
-  background: var(--ink);
+  background: var(--surface);
   border: 1px solid var(--border);
-  color: var(--text);
+  color: var(--heading);
 }
 
 .field-control .input::placeholder,
@@ -1135,7 +1115,7 @@ a {
 .input-has-error:focus,
 .input-error:focus {
   border-color: var(--danger);
-  box-shadow: 0 0 0 3px rgba(248, 113, 113, 0.18);
+  box-shadow: 0 0 0 3px var(--danger-ring);
 }
 
 .input-toggle-btn {
@@ -1171,7 +1151,8 @@ a {
   align-items: center;
   gap: 0.35rem;
   font-size: 0.8rem;
-  color: var(--mint);
+  font-weight: 500;
+  color: var(--teal);
 }
 
 .field-hint {
@@ -1199,7 +1180,8 @@ a {
 }
 
 .password-rule-met {
-  color: var(--mint);
+  color: var(--teal);
+  font-weight: 600;
 }
 
 /* Auth Split Layout (55% 3D Scene / 45% Form) */
@@ -1246,8 +1228,8 @@ a {
   width: 100%;
   height: 360px;
   border-radius: 1rem;
-  background: var(--surface);
-  border: 1px solid var(--border);
+  background: var(--teal);
+  border: 1px solid var(--teal-hover);
   overflow: hidden;
 }
 

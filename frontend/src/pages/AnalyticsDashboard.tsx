@@ -234,7 +234,7 @@ export default function AnalyticsDashboard({
           <div style={{ marginTop: '1.5rem', paddingTop: '1.25rem', borderTop: '1px solid var(--border)' }} aria-label="Admin System Health">
             <div className="recent-header" style={{ marginBottom: '0.75rem' }}>
               <h2 className="section-title" style={{ margin: 0, display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
-                <ShieldCheck size={16} color="var(--mint)" aria-hidden="true" />
+                <ShieldCheck size={16} color="var(--teal)" aria-hidden="true" />
                 <span>Admin system health</span>
               </h2>
               <div style={{ display: 'flex', gap: '0.45rem', alignItems: 'center', flexWrap: 'wrap' }}>
@@ -288,7 +288,7 @@ export default function AnalyticsDashboard({
               <span>Back to Shortener</span>
             </Link>
             <h1 style={{ margin: 0, fontSize: '1.4rem' }}>
-              Analytics: <span className="mono" style={{ color: 'var(--iris-link)' }}>/{code}</span>
+              Analytics: <span className="mono" style={{ color: 'var(--teal)' }}>/{code}</span>
             </h1>
           </div>
           <div className="result-actions">
@@ -372,7 +372,7 @@ export default function AnalyticsDashboard({
         <section className="card card-ai" aria-label="AI Traffic Summary">
           <div className="recent-header" style={{ marginBottom: '0.55rem' }}>
             <h2 className="section-title" style={{ margin: 0, display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
-              <Sparkles size={15} color="var(--iris-link)" aria-hidden="true" />
+              <Sparkles size={15} color="var(--teal)" aria-hidden="true" />
               <span>AI traffic summary</span>
             </h2>
             <span className="badge badge-accent">{insight.aiGenerated ? 'Gemini AI' : 'Smart Summary'}</span>

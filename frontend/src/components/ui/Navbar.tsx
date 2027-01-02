@@ -10,7 +10,7 @@ export function Navbar() {
     <header className="header">
       <Link to="/" className="brand">
         <span className="brand-mark" aria-hidden="true">
-          <Link2 size={17} color="#2DE2C5" />
+          <Link2 size={17} color="var(--on-teal)" />
         </span>
         <span>RapidURL</span>
       </Link>

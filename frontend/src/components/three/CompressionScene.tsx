@@ -20,6 +20,12 @@ function hasWebGLSupport(): boolean {
   }
 }
 
+function getThemeColor(name: string, fallback: string): THREE.Color {
+  if (typeof window === 'undefined') return new THREE.Color(fallback);
+  const raw = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  return new THREE.Color(raw || fallback);
+}
+
 function createGlowSpriteTexture(): THREE.CanvasTexture | null {
   const size = 64;
   const canvas = document.createElement('canvas');
@@ -28,11 +34,11 @@ function createGlowSpriteTexture(): THREE.CanvasTexture | null {
   const ctx = canvas.getContext('2d');
   if (!ctx) return null;
 
+  const white = getComputedStyle(document.documentElement).getPropertyValue('--on-teal').trim() || '#FFFFFF';
   const grad = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
-  grad.addColorStop(0, 'rgba(255, 255, 255, 1)');
-  grad.addColorStop(0.35, 'rgba(255, 255, 255, 0.75)');
-  grad.addColorStop(0.7, 'rgba(255, 255, 255, 0.18)');
-  grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  grad.addColorStop(0, white);
+  grad.addColorStop(0.5, white);
+  grad.addColorStop(1, 'transparent');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, size, size);
 
@@ -82,14 +88,12 @@ export default function CompressionScene({ state }: CompressionSceneProps) {
     const root = new THREE.Group();
     scene.add(root);
 
-    const inkMuted = new THREE.Color('#A9B2CC');
-    const iris = new THREE.Color('#5B52E8');
-    const irisLight = new THREE.Color('#A5A0FF');
-    const mint = new THREE.Color('#2DE2C5');
+    const white = getThemeColor('--on-teal', '#FFFFFF');
+    const amber = getThemeColor('--amber', '#F2A93B');
 
     const spriteTex = createGlowSpriteTexture();
 
-    // 1. Tangled 3D particle funnel (long links -> compressed beam)
+    // 1. Tangled 3D particle funnel (white & amber particles on deep teal)
     const PARTICLE_COUNT = 360;
     const positions = new Float32Array(PARTICLE_COUNT * 3);
     const colors = new Float32Array(PARTICLE_COUNT * 3);
@@ -106,57 +110,56 @@ export default function CompressionScene({ state }: CompressionSceneProps) {
     streamGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
 
     const streamMat = new THREE.PointsMaterial({
-      size: 0.16,
+      size: 0.15,
       map: spriteTex ?? undefined,
       vertexColors: true,
       transparent: true,
       opacity: 0.92,
       depthWrite: false,
-      blending: THREE.AdditiveBlending,
     });
     const streamPoints = new THREE.Points(streamGeo, streamMat);
     root.add(streamPoints);
 
-    // 2. Dual counter-rotating Iris compression rings at x = -0.15
+    // 2. Dual counter-rotating compression rings at x = -0.15
     const gateGroup = new THREE.Group();
     gateGroup.position.set(-0.15, 0, 0);
     root.add(gateGroup);
 
     const outerRingGeo = new THREE.TorusGeometry(0.56, 0.028, 16, 64);
     const outerRingMat = new THREE.MeshBasicMaterial({
-      color: iris,
+      color: white,
       transparent: true,
-      opacity: 0.9,
+      opacity: 0.88,
     });
     const outerRing = new THREE.Mesh(outerRingGeo, outerRingMat);
     outerRing.rotation.y = Math.PI / 2.2;
     gateGroup.add(outerRing);
 
-    const innerRingGeo = new THREE.TorusGeometry(0.36, 0.02, 14, 48);
+    const innerRingGeo = new THREE.TorusGeometry(0.36, 0.022, 14, 48);
     const innerRingMat = new THREE.MeshBasicMaterial({
-      color: irisLight,
+      color: amber,
       transparent: true,
-      opacity: 0.8,
+      opacity: 0.95,
     });
     const innerRing = new THREE.Mesh(innerRingGeo, innerRingMat);
     innerRing.rotation.y = Math.PI / 2.2;
     innerRing.rotation.x = 0.45;
     gateGroup.add(innerRing);
 
-    // 3. Compressed short-link core beam + traveling data pulses
+    // 3. Compressed short-link core beam + traveling amber data pulses
     const beamGeo = new THREE.CylinderGeometry(0.032, 0.032, 1.35, 12);
     beamGeo.rotateZ(Math.PI / 2);
     const beamMat = new THREE.MeshBasicMaterial({
-      color: irisLight,
+      color: white,
       transparent: true,
-      opacity: 0.88,
+      opacity: 0.9,
     });
     const beamMesh = new THREE.Mesh(beamGeo, beamMat);
     beamMesh.position.set(0.52, 0, 0);
     root.add(beamMesh);
 
-    const pulseGeo = new THREE.SphereGeometry(0.065, 12, 12);
-    const pulseMat = new THREE.MeshBasicMaterial({ color: mint });
+    const pulseGeo = new THREE.SphereGeometry(0.068, 12, 12);
+    const pulseMat = new THREE.MeshBasicMaterial({ color: amber });
     const pulses: THREE.Mesh[] = [];
     for (let i = 0; i < 3; i++) {
       const p = new THREE.Mesh(pulseGeo, pulseMat);
@@ -164,7 +167,7 @@ export default function CompressionScene({ state }: CompressionSceneProps) {
       pulses.push(p);
     }
 
-    // 4. 3D Wireframe Edge Globe + Orbital Ring + Glowing Nodes
+    // 4. 3D Wireframe Edge Globe + Orbital Ring + Amber Nodes
     const globeGroup = new THREE.Group();
     globeGroup.position.set(2.25, 0, 0);
     root.add(globeGroup);
@@ -172,18 +175,18 @@ export default function CompressionScene({ state }: CompressionSceneProps) {
     const icoGeo = new THREE.IcosahedronGeometry(1.36, 2);
     const wireGeo = new THREE.WireframeGeometry(icoGeo);
     const wireMat = new THREE.LineBasicMaterial({
-      color: '#2A3352',
+      color: white,
       transparent: true,
-      opacity: 0.85,
+      opacity: 0.28,
     });
     const globeWire = new THREE.LineSegments(wireGeo, wireMat);
     globeGroup.add(globeWire);
 
     const orbitGeo = new THREE.TorusGeometry(1.62, 0.012, 8, 72);
     const orbitMat = new THREE.MeshBasicMaterial({
-      color: iris,
+      color: white,
       transparent: true,
-      opacity: 0.35,
+      opacity: 0.26,
     });
     const orbitRing = new THREE.Mesh(orbitGeo, orbitMat);
     orbitRing.rotation.x = Math.PI / 2.6;
@@ -192,7 +195,7 @@ export default function CompressionScene({ state }: CompressionSceneProps) {
 
     const nodePositions = icoGeo.attributes.position;
     const nodeGeo = new THREE.SphereGeometry(0.055, 10, 10);
-    const nodeMat = new THREE.MeshBasicMaterial({ color: mint });
+    const nodeMat = new THREE.MeshBasicMaterial({ color: amber });
     const nodeMeshes: THREE.Mesh[] = [];
     const seen = new Set<string>();
     for (let i = 0; i < nodePositions.count && nodeMeshes.length < 18; i++) {
@@ -211,9 +214,9 @@ export default function CompressionScene({ state }: CompressionSceneProps) {
     // 5. Curved 3D signal arcs from beam tip to globe nodes
     const arcGeos: THREE.BufferGeometry[] = [];
     const arcMat = new THREE.LineBasicMaterial({
-      color: mint,
+      color: amber,
       transparent: true,
-      opacity: 0.42,
+      opacity: 0.65,
     });
     const arcOrigin = new THREE.Vector3(1.18, 0, 0);
     for (let i = 0; i < 6; i++) {
@@ -304,12 +307,10 @@ export default function CompressionScene({ state }: CompressionSceneProps) {
 
         const c =
           curState === 'success'
-            ? mint
-            : x < -0.8
-              ? inkMuted
-              : x < 0.25
-                ? iris
-                : mint;
+            ? amber
+            : i % 4 === 0 || x >= 0.25
+              ? amber
+              : white;
         colAttr.setXYZ(i, c.r, c.g, c.b);
       }
       posAttr.needsUpdate = true;
@@ -319,9 +320,9 @@ export default function CompressionScene({ state }: CompressionSceneProps) {
       gateGroup.scale.setScalar(pulseScale);
       outerRing.rotation.z += dt * (curState === 'submitting' ? 1.5 : 0.45) * motionScale;
       innerRing.rotation.z -= dt * (curState === 'submitting' ? 2.1 : 0.65) * motionScale;
-      outerRingMat.color.copy(curState === 'success' ? mint : iris);
-      innerRingMat.color.copy(curState === 'success' ? mint : irisLight);
-      beamMat.color.copy(curState === 'success' ? mint : irisLight);
+      outerRingMat.color.copy(curState === 'success' ? amber : white);
+      innerRingMat.color.copy(amber);
+      beamMat.color.copy(curState === 'success' ? amber : white);
 
       // Traveling compressed link pulses along beam
       for (let i = 0; i < pulses.length; i++) {
