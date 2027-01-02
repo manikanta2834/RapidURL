@@ -90,6 +90,7 @@ export default function AnalyticsDashboard({
   const [savingWebhook, setSavingWebhook] = useState(false);
   const loadRequestIdRef = useRef(0);
   const shareTimerRef = useRef<number | null>(null);
+  const overviewFetchedRef = useRef(false);
 
   useEffect(() => {
     return () => {
@@ -157,9 +158,13 @@ export default function AnalyticsDashboard({
 
   function handleLookup(e: FormEvent) {
     e.preventDefault();
-    const trimmed = lookupCode.trim();
-    if (trimmed) {
-      navigate(`/dashboard/${encodeURIComponent(trimmed)}`);
+    const cleaned = lookupCode
+      .trim()
+      .replace(/^https?:\/\/[^/]+\//i, '')
+      .replace(/^\/+/, '')
+      .split(/[?#]/)[0];
+    if (cleaned) {
+      navigate(`/dashboard/${encodeURIComponent(cleaned)}`);
     }
   }
 
@@ -222,8 +227,8 @@ export default function AnalyticsDashboard({
   }
 
   const chronologicalDaily = useMemo(() => {
-    if (!data) return [];
-    return [...data.dailyClicks].sort((a, b) => a.date.localeCompare(b.date));
+    const list = data?.dailyClicks ?? [];
+    return [...list].sort((a, b) => a.date.localeCompare(b.date));
   }, [data]);
 
   const maxDailyClicks = useMemo(() => {
@@ -231,13 +236,15 @@ export default function AnalyticsDashboard({
   }, [chronologicalDaily]);
 
   const peakDay = useMemo(() => {
-    if (!data || data.dailyClicks.length === 0) return null;
-    return data.dailyClicks.reduce((best, cur) => (cur.clicks > best.clicks ? cur : best));
+    const list = data?.dailyClicks ?? [];
+    if (list.length === 0) return null;
+    return list.reduce((best, cur) => (cur.clicks > best.clicks ? cur : best));
   }, [data]);
 
   const avgDailyClicks = useMemo(() => {
-    if (!data || data.dailyClicks.length === 0) return '—';
-    return (data.totalClicks / data.dailyClicks.length).toFixed(1);
+    const list = data?.dailyClicks ?? [];
+    if (!data || list.length === 0) return '—';
+    return (data.totalClicks / list.length).toFixed(1);
   }, [data]);
 
   const matchedLink = useMemo(
@@ -265,12 +272,15 @@ export default function AnalyticsDashboard({
 
   useEffect(() => {
     if (!code) {
+      overviewFetchedRef.current = true;
       void loadOverview();
     } else if (
       user &&
+      !overviewFetchedRef.current &&
       overviewLinks.length === 0 &&
       !recentLinks.some((item) => item.code === code)
     ) {
+      overviewFetchedRef.current = true;
       void getMyLinks(0, 50)
         .then((res) => {
           if (Array.isArray(res?.items)) {
@@ -631,9 +641,9 @@ export default function AnalyticsDashboard({
       <div className="card">
         <div className="dash-header">
           <div>
-            <Link to="/" className="btn-ghost" style={{ paddingLeft: 0, marginBottom: '0.35rem' }}>
-              <ArrowLeft size={14} />
-              <span>Back to Shortener</span>
+            <Link to="/dashboard" className="btn-ghost" style={{ paddingLeft: 0, marginBottom: '0.35rem' }}>
+              <ArrowLeft size={14} aria-hidden="true" />
+              <span>All analytics</span>
             </Link>
             <h1 style={{ margin: 0, fontSize: '1.4rem' }}>
               Analytics: <span className="mono" style={{ color: 'var(--teal)' }}>/{code}</span>
@@ -713,8 +723,12 @@ export default function AnalyticsDashboard({
         />
 
         {error && (
-          <div className="alert-error" role="alert">
-            {error}
+          <div className="alert-error" role="alert" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+            <span>{error}</span>
+            <Button type="button" variant="secondary" onClick={() => void load(code, daysFilter)}>
+              <RefreshCw size={14} aria-hidden="true" />
+              <span>Retry</span>
+            </Button>
           </div>
         )}
       </div>
@@ -763,7 +777,7 @@ export default function AnalyticsDashboard({
             </div>
             <div className="card kpi-card">
               <span className="kpi-label">Active Days</span>
-              <strong className="kpi-value">{data.dailyClicks.length}</strong>
+              <strong className="kpi-value">{(data.dailyClicks ?? []).length}</strong>
             </div>
             <div className="card kpi-card">
               <span className="kpi-label">Avg / Active Day</span>
@@ -881,7 +895,7 @@ export default function AnalyticsDashboard({
 
           <section className="card">
             <h2 className="section-title">Recent Activity</h2>
-            {data.recentActivity.length === 0 ? (
+            {(data.recentActivity ?? []).length === 0 ? (
               <p style={{ color: 'var(--muted)', margin: 0 }}>No recent click events.</p>
             ) : (
               <div className="table-wrap">
@@ -894,7 +908,7 @@ export default function AnalyticsDashboard({
                     </tr>
                   </thead>
                   <tbody>
-                    {data.recentActivity.map((ev) => (
+                    {(data.recentActivity ?? []).map((ev) => (
                       <tr key={ev.eventId}>
                         <td className="tabular">{new Date(ev.timestamp).toLocaleString()}</td>
                         <td>

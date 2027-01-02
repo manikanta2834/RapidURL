@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Component, lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { RecentLinksList } from './components/RecentLinksList';
 import { ShortenerForm } from './components/ShortenerForm';
@@ -91,6 +91,41 @@ export function HomePage({ links, onAddLink, onClearLinks }: HomePageProps) {
   );
 }
 
+class RouteErrorBoundary extends Component<
+  { children: ReactNode },
+  { hasError: boolean; message: string }
+> {
+  constructor(props: { children: ReactNode }) {
+    super(props);
+    this.state = { hasError: false, message: '' };
+  }
+
+  static getDerivedStateFromError(error: Error) {
+    return { hasError: true, message: error.message || 'Unable to load this page.' };
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <section className="card stack" role="alert">
+          <h2 style={{ margin: 0 }}>Something went wrong</h2>
+          <p style={{ margin: 0, color: 'var(--body)' }}>{this.state.message}</p>
+          <div>
+            <button
+              type="button"
+              className="btn-primary"
+              onClick={() => window.location.reload()}
+            >
+              Reload page
+            </button>
+          </div>
+        </section>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 export function App() {
   const { links, addLink, clearLinks, removeLink, updateLink } = useRecentLinks();
 
@@ -99,15 +134,16 @@ export function App() {
       <BrowserRouter>
         <div className="container">
           <Navbar />
-          <Suspense
-            fallback={
-              <div className="card stack" aria-busy="true">
-                <div className="skeleton" style={{ height: 28, width: '42%' }} />
-                <div className="skeleton" style={{ height: 84, width: '100%' }} />
-              </div>
-            }
-          >
-            <Routes>
+          <RouteErrorBoundary>
+            <Suspense
+              fallback={
+                <div className="card stack" aria-busy="true">
+                  <div className="skeleton" style={{ height: 28, width: '42%' }} />
+                  <div className="skeleton" style={{ height: 84, width: '100%' }} />
+                </div>
+              }
+            >
+              <Routes>
               <Route
                 path="/"
                 element={
@@ -144,6 +180,7 @@ export function App() {
               />
             </Routes>
           </Suspense>
+          </RouteErrorBoundary>
         </div>
       </BrowserRouter>
     </AuthProvider>
